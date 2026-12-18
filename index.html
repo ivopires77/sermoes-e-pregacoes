@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sermões e Pregações</title>
+<meta name="claude:search" content="App para pastores e pregadores organizarem seus sermões: esboços privados de cada usuário com texto bíblico, série e situação, modo púlpito em tela cheia com cronômetro e navegação por seções, Bíblia Almeida 1911 e King James para leitura e busca, e dicionários bíblicos (glossário teológico, léxico Strong de hebraico e grego, Easton).">
+<style>
+  :root { --bg:#fff; --fg:#1b1b1f; --muted:#6b6b76; --accent:#b45309; --on-accent:#fff; --verso:#c2410c; --card:#f6f5f2; --line:#e2e0da; --danger:#b91c1c; --ok:#15803d; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --bg:#121214; --fg:#ececf0; --muted:#9a9aa6; --accent:#fbbf24; --on-accent:#1b1b1f; --verso:#fb923c; --card:#1c1c20; --line:#2e2e35; --danger:#f87171; --ok:#4ade80; }
+  }
+  :root[data-theme="dark"] { --bg:#121214; --fg:#ececf0; --muted:#9a9aa6; --accent:#fbbf24; --on-accent:#1b1b1f; --verso:#fb923c; --card:#1c1c20; --line:#2e2e35; --danger:#f87171; --ok:#4ade80; }
+  * { box-sizing:border-box; min-width:0; }
+  html, body { overflow-x:hidden; }
+  body { margin:0; background:var(--bg); color:var(--fg); font-family:system-ui,sans-serif; }
+  .wrap { max-width:820px; margin:0 auto; padding:16px; }
+  h1 { font-size:1.3rem; margin:4px 0 2px; }
+  h2 { font-size:1.15rem; margin:0; }
+  .muted { color:var(--muted); font-size:.88rem; }
+  button { background:var(--card); color:var(--fg); border:1px solid var(--line); border-radius:10px; padding:9px 13px; font-size:.95rem; cursor:pointer; }
+  button.pri { background:var(--accent); color:var(--on-accent); border-color:var(--accent); font-weight:600; }
+  button.del { color:var(--danger); }
+  button:disabled { opacity:.5; cursor:default; }
+  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .bar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .row { display:flex; gap:10px; align-items:center; justify-content:space-between; }
+  .filtros { display:flex; gap:6px; overflow-x:auto; padding:12px 0 2px; scrollbar-width:none; }
+  .filtros::-webkit-scrollbar { display:none; }
+  .filtros button { flex:0 0 auto; border-radius:999px; padding:7px 13px; font-size:.88rem; }
+  .filtros button.on { background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
+  input[type=search] { width:100%; margin-top:12px; }
+  .ser { display:flex; gap:12px; align-items:center; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 14px; margin:10px 0; cursor:pointer; }
+  .ser .n { color:var(--accent); font-weight:800; min-width:1.4em; }
+  .ser .info { flex:1; }
+  .ser .t { font-weight:700; }
+  .ser .ref { color:var(--verso); font-weight:600; font-size:.88rem; }
+  .tag { font-size:.78rem; border:1px solid var(--line); border-radius:999px; padding:2px 8px; color:var(--muted); white-space:nowrap; }
+  .tag.pronto { color:var(--accent); border-color:var(--accent); }
+  .tag.pregado { color:var(--ok); border-color:var(--ok); }
+  .tags { display:flex; flex-direction:column; gap:5px; align-items:flex-end; }
+  .mv { display:flex; flex-direction:column; gap:4px; }
+  .mv button { padding:2px 8px; font-size:.8rem; }
+  label { display:block; font-size:.85rem; color:var(--muted); margin:12px 0 4px; }
+  input[type=text], input[type=search], input[type=date], input[type=number], textarea, select.sel { width:100%; background:var(--bg); color:var(--fg); border:1px solid var(--line); border-radius:10px; padding:10px; font-size:1rem; font-family:inherit; }
+  textarea { min-height:340px; font-family:ui-monospace,Menlo,Consolas,monospace; font-size:14px; line-height:1.5; }
+  .grid2 { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:10px; }
+  .grid3 { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr); gap:10px; }
+  @media (max-width:520px){ .grid3 { grid-template-columns:minmax(0,1fr) minmax(0,1fr); } }
+  .dica { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px 12px; font-size:.88rem; margin-top:10px; line-height:1.5; }
+  .dica code { color:var(--verso); font-weight:700; }
+  .versao { color:var(--muted); font-size:.75rem; text-align:center; margin:30px 0 10px; }
+  .vazio { text-align:center; padding:30px 10px; color:var(--muted); }
+  .msg { margin-top:10px; font-size:.9rem; }
+  .hide { display:none !important; }
+
+  /* texto do sermão */
+  .serm { font-size:var(--fs,17px); line-height:1.6; margin:16px 0 40px; }
+  .serm p { margin:0 0 .55em; }
+  .serm .sec { font-weight:800; color:var(--muted); text-transform:none; margin:1.4em 0 .4em; font-size:.85em; letter-spacing:.02em; border-bottom:1px solid var(--line); padding-bottom:4px; }
+  .serm .pt { font-weight:800; font-size:1.12em; margin:1em 0 .4em; }
+  .serm .sub { font-weight:700; margin:.5em 0 .3em .9em; }
+  .serm .vs { color:var(--verso); font-style:italic; border-left:3px solid var(--verso); padding:2px 0 2px 12px; margin:.5em 0 .7em; }
+  .serm .il { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:8px 12px; margin:.5em 0 .7em; }
+  .serm .il::before { content:"Ilustração · "; font-weight:700; color:var(--accent); }
+  .serm .ap { font-weight:600; margin:.4em 0 .6em; }
+  .serm .ap::before { content:"→ "; color:var(--accent); font-weight:800; }
+  .serm .li { margin:0 0 .35em 1em; }
+  .serm .li::before { content:"• "; color:var(--accent); }
+  .meta { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+  .meta span { font-size:.82rem; background:var(--card); border:1px solid var(--line); border-radius:999px; padding:3px 10px; }
+  .meta .ref { color:var(--verso); font-weight:700; }
+
+  /* PÚLPITO */
+  #pulpito { position:fixed; inset:0; height:100vh; height:100dvh; background:#000; color:#f5f5f5; z-index:50; display:none; flex-direction:column; }
+  #pulpito.on { display:flex; }
+  #pulpito .top { background:#0d0d0d; border-bottom:1px solid #222; padding:calc(6px + env(safe-area-inset-top)) 10px 6px; }
+  #pulpito.limpo .top { display:none; }
+  #pulpito .l1 { display:flex; align-items:center; gap:8px; }
+  #pulpito .ttl { flex:1; }
+  #pulpito .ttl b { display:block; font-size:1rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #pulpito .ttl span { font-size:.8rem; color:#fbbf24; font-weight:700; }
+  #pulpito .l2 { display:flex; gap:6px; align-items:center; overflow-x:auto; scrollbar-width:none; padding:8px 0 2px; }
+  #pulpito .l2::-webkit-scrollbar { display:none; }
+  #pulpito button { background:#1b1b1b; color:#f5f5f5; border:1px solid #333; border-radius:10px; padding:9px 12px; font-size:.95rem; flex:0 0 auto; -webkit-tap-highlight-color:transparent; }
+  #pulpito button.on { background:#fbbf24; color:#111; border-color:#fbbf24; }
+  #relogio { font-variant-numeric:tabular-nums; font-weight:800; min-width:5.6em; }
+  #relogio.amarelo { color:#fbbf24; border-color:#fbbf24; }
+  #relogio.vermelho { color:#f87171; border-color:#f87171; }
+  #pProg { height:3px; background:#222; }
+  #pProg i { display:block; height:100%; width:0; background:#fbbf24; transition:width .5s; }
+  #pulpito.limpo #pProg { display:none; }
+  #pScrollBox { flex:1; overflow-y:auto; -webkit-overflow-scrolling:touch; padding:18px 18px 45vh; }
+  #pulpito .serm { font-size:var(--pfs,30px); line-height:1.4; margin:0; max-width:1100px; margin-inline:auto; }
+  #pulpito .serm .sec { color:#9ca3af; border-color:#333; }
+  #pulpito .serm .vs { color:#fbbf24; border-color:#fbbf24; }
+  #pulpito .serm .il { background:#151515; border-color:#333; }
+  #pulpito .serm .il::before, #pulpito .serm .ap::before, #pulpito .serm .li::before { color:#fbbf24; }
+  #pulpito .serm .sec.atual { color:#fbbf24; }
+  #pulpito .bot { display:flex; gap:8px; align-items:center; justify-content:space-between; padding:8px 12px calc(8px + env(safe-area-inset-bottom)); background:linear-gradient(transparent, rgba(0,0,0,.92) 35%); position:absolute; left:0; right:0; bottom:0; }
+  #pulpito .bot button { padding:13px 16px; font-size:1.02rem; font-weight:700; border-radius:999px; }
+  #pulpito .bot .mid { display:flex; gap:8px; }
+  #pDica { position:absolute; top:calc(10px + env(safe-area-inset-top)); left:50%; transform:translateX(-50%); background:#1b1b1b; border:1px solid #333; color:#ccc; font-size:.8rem; padding:6px 12px; border-radius:999px; pointer-events:none; opacity:0; transition:opacity .3s; }
+  #pDica.on { opacity:1; }
+  @media (prefers-reduced-motion: reduce){ #pProg i, #pDica { transition:none; } }
+  .rolaVer { position:fixed; right:14px; bottom:calc(14px + env(safe-area-inset-bottom)); display:flex; gap:8px; z-index:20; }
+  .rolaVer button { border-radius:999px; padding:13px 17px; font-size:1.02rem; font-weight:700; box-shadow:0 4px 14px rgba(0,0,0,.25); }
+  .rolaVer button.on { background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
+  #vVer { padding-bottom:90px; }
+
+  .nav { display:flex; gap:8px; margin-top:12px; }
+  .nav button { flex:1; font-weight:600; }
+  a.ref, button.lnk { color:var(--verso); font-weight:700; text-decoration:underline; text-underline-offset:3px; cursor:pointer; background:none; border:0; padding:0; font:inherit; }
+  .aviso { background:var(--card); border:1px solid var(--accent); border-radius:10px; padding:10px 12px; font-size:.88rem; margin-top:10px; }
+  /* bíblia */
+  .bTop { position:sticky; top:0; background:var(--bg); z-index:5; padding:10px 0 8px; border-bottom:1px solid var(--line); }
+  .bTop select { width:auto; flex:1 1 140px; }
+  .seg { display:inline-flex; border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+  .seg button { border:0; border-radius:0; padding:9px 11px; }
+  .seg button.on { background:var(--accent); color:var(--on-accent); }
+  .cap { font-size:var(--bfs,18px); line-height:1.65; margin:14px 0 120px; }
+  .cap h3 { font-size:1.1em; margin:.2em 0 .6em; }
+  .vers { padding:3px 6px; margin:0 -6px; border-radius:8px; cursor:pointer; }
+  .vers sup { color:var(--accent); font-weight:800; font-size:.68em; margin-right:4px; }
+  .vers.sel { background:color-mix(in srgb, var(--accent) 20%, transparent); }
+  .vers .en { display:block; color:var(--muted); font-size:.9em; margin-top:2px; }
+  .lado .vers { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:14px; }
+  .lado .vers .en { margin:0; }
+  @media (max-width:560px){ .lado .vers { display:block; } .lado .vers .en { margin-top:2px; } }
+  .selBar { position:fixed; left:0; right:0; bottom:0; background:var(--bg); border-top:1px solid var(--line); padding:10px 12px calc(10px + env(safe-area-inset-bottom)); z-index:30; box-shadow:0 -6px 20px rgba(0,0,0,.12); }
+  .selBar .wrap { padding:0; }
+  .selBar b { color:var(--verso); }
+  .busRes { margin:10px 0 120px; }
+  .busRes .r { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:9px 12px; margin:8px 0; cursor:pointer; line-height:1.5; }
+  .busRes .r b { color:var(--verso); }
+  .busRes mark { background:color-mix(in srgb, var(--accent) 35%, transparent); color:inherit; border-radius:3px; }
+  .ext { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; font-size:.88rem; }
+  .ext a { color:var(--verso); font-weight:600; }
+  /* dicionário */
+  .tabs { display:flex; gap:6px; flex-wrap:wrap; margin-top:12px; }
+  .tabs button.on { background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
+  .ent { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin:10px 0; line-height:1.55; }
+  .ent h3 { margin:0 0 2px; font-size:1.05rem; }
+  .ent .orig { color:var(--verso); font-weight:600; font-size:.9rem; }
+  .ent .heb { font-size:1.5rem; line-height:1.3; }
+  .ent p { margin:.4em 0; }
+  .ent .refs { color:var(--muted); font-size:.88rem; }
+  .ent .num { font-weight:800; color:var(--accent); }
+  .lingua { font-size:.75rem; border:1px solid var(--line); border-radius:999px; padding:1px 8px; color:var(--muted); margin-left:6px; }
+  .creditos { color:var(--muted); font-size:.78rem; line-height:1.5; margin:24px 0 10px; }
+  .creditos a { color:inherit; }
+</style>
+</head>
+<body>
+
+<!-- LISTA -->
+<div class="wrap" id="vLista">
+  <div class="row">
+    <div><h1>Sermões e Pregações</h1><div class="muted" id="status">Carregando...</div></div>
+    <button class="pri" id="btnNovo">+ Sermão</button>
+  </div>
+  <div class="nav"><button id="navBiblia">Bíblia</button><button id="navDic">Dicionários</button></div>
+  <input type="search" id="busca" placeholder="Buscar por título, texto bíblico ou série" aria-label="Buscar sermões">
+  <div class="filtros" id="filtros"></div>
+  <div id="lista"></div>
+  <div class="bar" style="margin-top:24px">
+    <button id="bkCopiar">Copiar backup</button>
+    <button id="bkAbrir">Restaurar backup</button>
+  </div>
+  <div id="bkBox" class="hide">
+    <label for="bkTexto">Cole aqui o backup copiado antes</label>
+    <textarea id="bkTexto" style="min-height:140px"></textarea>
+    <div class="bar" style="margin-top:8px"><button class="pri" id="bkRestaurar">Restaurar</button><button id="bkFechar">Cancelar</button></div>
+  </div>
+  <div class="msg muted" id="bkMsg"></div>
+  <div class="creditos">Bíblia: Almeida ARC 1911 com ortografia atualizada (domínio público) e King James Version (domínio público). NVI e NVT abrem no site bible.com, pois têm direitos autorais. Dicionários: Strong (1890, edição digital Open Scriptures, CC BY-SA) e Easton (1897, domínio público), em inglês; glossário teológico em português próprio deste app.</div>
+  <div class="versao">versão 2 · Bíblia e dicionários</div>
+</div>
+
+<!-- VER -->
+<div class="wrap hide" id="vVer">
+  <div class="bar" style="margin-bottom:12px">
+    <button id="verVoltar">← Lista</button>
+    <button id="verEditar">Editar</button>
+    <button class="del" id="verExcluir">Excluir</button>
+    <button class="pri" id="verPulpito">Modo púlpito</button>
+  </div>
+  <h2 id="verTitulo"></h2>
+  <div class="meta" id="verMeta"></div>
+  <div class="bar" style="margin-top:12px">
+    <button id="tTopicos">Só tópicos</button>
+    <button id="tMarcar">Marcar como pregado</button>
+    <button id="tCopiar">Copiar texto</button>
+    <button id="fMenos">A−</button>
+    <button id="fMais">A+</button>
+  </div>
+  <div class="muted" id="tInfo" style="margin-top:6px"></div>
+  <div class="serm" id="verTexto"></div>
+  <div class="rolaVer"><button id="vVel">1x</button><button id="vScroll">▶ Rolar</button></div>
+</div>
+
+<!-- EDITAR -->
+<div class="wrap hide" id="vEdit">
+  <div class="bar" style="margin-bottom:6px"><button id="edVoltar">← Voltar</button></div>
+  <h2 id="edCab">Novo sermão</h2>
+  <label for="edTitulo">Título</label><input type="text" id="edTitulo" placeholder="Ex.: O Pai que corre ao encontro">
+  <div class="grid2">
+    <div><label for="edRef">Texto-base</label><input type="text" id="edRef" placeholder="Lucas 15:11-32"></div>
+    <div><label for="edSerie">Série</label><input type="text" id="edSerie" placeholder="Parábolas de Jesus"></div>
+  </div>
+  <div class="grid3">
+    <div><label for="edStatus">Situação</label>
+      <select id="edStatus" class="sel"><option value="rascunho">Rascunho</option><option value="pronto">Pronto</option><option value="pregado">Pregado</option></select></div>
+    <div><label for="edData">Data</label><input type="date" id="edData"></div>
+    <div><label for="edMin">Duração (min)</label><input type="number" id="edMin" inputmode="numeric" min="5" max="180" placeholder="40"></div>
+  </div>
+  <label for="edPregador">Pregador / ocasião</label><input type="text" id="edPregador" placeholder="Culto de domingo à noite">
+  <label for="edTexto">Esboço</label>
+  <div class="bar" style="margin-bottom:8px">
+    <button id="edVersiculo">Inserir versículo</button>
+    <button id="edDic">Dicionários</button>
+    <button id="edModelo">Estrutura modelo</button>
+  </div>
+  <textarea id="edTexto" spellcheck="true"></textarea>
+  <div class="dica">
+    <b>Como escrever:</b><br>
+    <code>[Introdução]</code> vira título de seção (o púlpito pula de uma para outra)<br>
+    <code>1. Ponto principal</code> e <code>a) subponto</code> ficam em destaque<br>
+    <code>&gt; versículo (Jo 3:16)</code> aparece como citação; a referência abre na Bíblia<br>
+    <code>! ilustração</code> vira caixa de ilustração · <code>-&gt; aplicação</code> vira chamada prática<br>
+    <code>- item</code> vira lista. O resto é texto normal. "Só tópicos" esconde os parágrafos e mostra só o esqueleto.
+  </div>
+  <div class="bar" style="margin-top:14px">
+    <button class="pri" id="edSalvar">Salvar</button>
+    <button class="del" id="edExcluir">Excluir sermão</button>
+  </div>
+  <div class="msg" id="edSalvoMsg"></div>
+</div>
+
+<!-- BÍBLIA -->
+<div class="wrap hide" id="vBiblia">
+  <div class="bTop">
+    <div class="bar">
+      <button id="bVoltar">← Voltar</button>
+      <select id="bLivro" class="sel" aria-label="Livro"></select>
+      <select id="bCap" class="sel" aria-label="Capítulo" style="flex:0 1 90px"></select>
+    </div>
+    <div class="bar" style="margin-top:8px">
+      <div class="seg" role="group" aria-label="Versão">
+        <button data-v="arc">Almeida</button><button data-v="kjv">King James</button><button data-v="lado">Lado a lado</button>
+      </div>
+      <button id="bAnt" aria-label="Capítulo anterior">◀</button>
+      <button id="bProx" aria-label="Próximo capítulo">▶</button>
+      <button id="bFMenos">A−</button><button id="bFMais">A+</button>
+    </div>
+    <div class="bar" style="margin-top:8px">
+      <input type="search" id="bBusca" placeholder="Ir para (Jo 3:16) ou buscar palavra" aria-label="Referência ou palavra" style="flex:1;margin:0">
+      <button id="bIr" class="pri">Ir</button>
+    </div>
+    <div class="ext" id="bExt"></div>
+  </div>
+  <div class="muted msg" id="bMsg"></div>
+  <div class="busRes hide" id="bRes"></div>
+  <div class="cap" id="bTexto"></div>
+</div>
+<div class="selBar hide" id="selBar">
+  <div class="wrap">
+    <div class="muted" style="margin-bottom:8px"><b id="selRef"></b> selecionado</div>
+    <div class="bar">
+      <button class="pri" id="selInserir">Inserir no sermão</button>
+      <button id="selCopiar">Copiar</button>
+      <button id="selNvi">NVI</button>
+      <button id="selNvt">NVT</button>
+      <button id="selLimpar">Limpar</button>
+    </div>
+  </div>
+</div>
+
+<!-- DICIONÁRIOS -->
+<div class="wrap hide" id="vDic">
+  <div class="bar"><button id="dVoltar">← Voltar</button><h2 style="margin-left:4px">Dicionários</h2></div>
+  <div class="tabs" id="dTabs">
+    <button data-t="glo">Glossário teológico</button>
+    <button data-t="str">Hebraico e grego (Strong)</button>
+    <button data-t="eas">Easton</button>
+  </div>
+  <input type="search" id="dBusca" aria-label="Buscar no dicionário">
+  <div class="muted msg" id="dMsg"></div>
+  <div id="dRes"></div>
+</div>
+
+<!-- PÚLPITO -->
+<div id="pulpito">
+  <div class="top">
+    <div class="l1">
+      <button id="pFechar" aria-label="Fechar">✕</button>
+      <div class="ttl"><b id="pTitulo"></b><span id="pRef"></span></div>
+      <button id="pLimpo" aria-label="Esconder botões">⤢</button>
+    </div>
+    <div class="l2">
+      <button id="relogio" aria-label="Cronômetro">▶ 0:00</button>
+      <button id="pZerar">Zerar</button>
+      <button id="pTopicos">Só tópicos</button>
+      <button id="pFMenos">A−</button>
+      <button id="pFMais">A+</button>
+    </div>
+  </div>
+  <div id="pProg"><i></i></div>
+  <div id="pScrollBox"><div class="serm" id="pTexto"></div></div>
+  <div class="bot">
+    <button id="pAnt" aria-label="Seção anterior">◀ Seção</button>
+    <div class="mid"><button id="pVel">1x</button><button id="pScroll">▶ Rolar</button></div>
+    <button id="pProx" aria-label="Próxima seção">Seção ▶</button>
+  </div>
+  <div id="pDica">Toque no texto para mostrar os botões</div>
+</div>
+
+<script src="app.js"></script>
+
+</body>
+</html>
