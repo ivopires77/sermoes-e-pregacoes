@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sermões e Pregações</title>
+<meta name="theme-color" content="#1d4ed8">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sermões">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="claude:search" content="App para pastores e pregadores organizarem seus sermões: esboços privados de cada usuário com texto bíblico, série e situação, modo púlpito em tela cheia com cronômetro e navegação por seções, Bíblia Almeida 1911 e King James para leitura e busca, e dicionários bíblicos (glossário teológico, léxico Strong de hebraico e grego, Easton).">
 <style>
   :root { --bg:#fff; --fg:#1b1b1f; --muted:#6b6b76; --accent:#1d4ed8; --on-accent:#fff; --verso:#1e3a8a; --card:#f3f5f9; --line:#dde3ec; --danger:#b91c1c; --ok:#15803d; }
@@ -147,6 +155,22 @@
   .ent .refs { color:var(--muted); font-size:.88rem; }
   .ent .num { font-weight:800; color:var(--accent); }
   .lingua { font-size:.75rem; border:1px solid var(--line); border-radius:999px; padding:1px 8px; color:var(--muted); margin-left:6px; }
+  .vers { -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
+  .dicaEt { font-size:.82rem; color:var(--muted); margin-top:6px; }
+  #etim { position:fixed; inset:0; z-index:60; background:rgba(0,0,0,.45); display:flex; align-items:flex-end; justify-content:center; }
+  #etim .sheet { background:var(--bg); color:var(--fg); width:100%; max-width:760px; max-height:82vh; overflow-y:auto; border-radius:18px 18px 0 0; padding:14px 16px calc(18px + env(safe-area-inset-bottom)); box-shadow:0 -10px 30px rgba(0,0,0,.3); }
+  #etim .row { position:sticky; top:-14px; background:var(--bg); padding:4px 0 8px; }
+  #etim h3 { margin:0; font-size:1.1rem; }
+  .et { border:1px solid var(--line); background:var(--card); border-radius:12px; padding:12px 14px; margin:10px 0; line-height:1.55; }
+  .et.prov { border-color:var(--accent); }
+  .et .heb { font-size:1.9rem; line-height:1.25; }
+  .et .tr { color:var(--verso); font-weight:700; }
+  .et p { margin:.35em 0; }
+  .et .raiz { border-left:3px solid var(--accent); padding-left:10px; margin:.5em 0 0; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+  .chips button { padding:6px 10px; font-size:.86rem; border-radius:999px; }
+  .chips button.on { background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
+  .chips .heb2 { font-size:1.05rem; }
   .creditos { color:var(--muted); font-size:.78rem; line-height:1.5; margin:24px 0 10px; }
   .creditos a { color:inherit; }
 </style>
@@ -157,13 +181,20 @@
 <div class="wrap hide" id="vEntrar">
   <h1>Sermões e Pregações</h1>
   <div class="aviso" style="margin-top:16px"><b>É preciso entrar com usuário.</b><br><span id="entrarMsg"></span></div>
+  <form id="fEntrar" class="hide" autocomplete="on">
+    <div id="fNomeBox" class="hide"><label for="fNome">Seu nome</label><input type="text" id="fNome" autocomplete="name"></div>
+    <label for="fQuem" id="fQuemLbl">Nome ou e-mail</label><input type="text" id="fQuem" autocomplete="username" autocapitalize="none">
+    <label for="fSenha">Senha</label><input type="password" id="fSenha" autocomplete="current-password" style="width:100%;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:1rem">
+    <div class="bar" style="margin-top:14px"><button class="pri" id="fEntrarBtn" type="submit">Entrar</button><button type="button" id="fTrocar">Criar conta nova</button></div>
+    <p class="muted">Use a mesma conta do Cifras do Louvor. Esqueceu a senha? Fale com o líder do ministério.</p>
+  </form>
 </div>
 
 <!-- LISTA -->
 <div class="wrap" id="vLista">
   <div class="row">
     <div><h1>Sermões e Pregações</h1><div id="quem" style="font-weight:600"></div><div class="muted" id="status">Carregando...</div></div>
-    <button class="pri" id="btnNovo">+ Sermão</button>
+    <div class="bar" style="justify-content:flex-end"><button class="pri" id="btnNovo">+ Sermão</button><button id="btnSair" class="hide">Sair</button></div>
   </div>
   <div class="nav"><button id="navBiblia">Bíblia</button><button id="navDic">Dicionários</button></div>
   <input type="search" id="busca" placeholder="Buscar por título, texto bíblico ou série" aria-label="Buscar sermões">
@@ -179,8 +210,8 @@
     <div class="bar" style="margin-top:8px"><button class="pri" id="bkRestaurar">Restaurar</button><button id="bkFechar">Cancelar</button></div>
   </div>
   <div class="msg muted" id="bkMsg"></div>
-  <div class="creditos">Bíblia: Almeida ARC 1911 com ortografia atualizada (domínio público) e King James Version (domínio público). NVI e NVT abrem no site bible.com, pois têm direitos autorais. Dicionários: Strong (1890, edição digital Open Scriptures, CC BY-SA) e Easton (1897, domínio público), em inglês; glossário teológico em português próprio deste app.</div>
-  <div class="versao">versão 3 · login obrigatório · azul</div>
+  <div class="creditos">Bíblia: Almeida ARC 1911 com ortografia atualizada (domínio público) e King James Version (domínio público). NVI e NVT abrem no site bible.com, pois têm direitos autorais. Etimologia: concordância Strong por palavra da KJV e da Reina-Valera 1865 (CC0). Dicionários: Strong (1890, edição digital Open Scriptures, CC BY-SA) e Easton (1897, domínio público), em inglês; glossário teológico em português próprio deste app.</div>
+  <div class="versao">versão 5 · etimologia · GitHub Pages</div>
 </div>
 
 <!-- VER -->
@@ -264,6 +295,7 @@
       <button id="bIr" class="pri">Ir</button>
     </div>
     <div class="ext" id="bExt"></div>
+    <div class="dicaEt">Toque e segure uma palavra para ver a etimologia (hebraico e grego).</div>
   </div>
   <div class="muted msg" id="bMsg"></div>
   <div class="busRes hide" id="bRes"></div>
@@ -295,6 +327,14 @@
   <div id="dRes"></div>
 </div>
 
+<!-- ETIMOLOGIA -->
+<div id="etim" class="hide" role="dialog" aria-modal="true" aria-labelledby="etTitulo">
+  <div class="sheet">
+    <div class="row"><h3 id="etTitulo"></h3><button id="etFechar" aria-label="Fechar">✕</button></div>
+    <div id="etCorpo"></div>
+  </div>
+</div>
+
 <!-- PÚLPITO -->
 <div id="pulpito">
   <div class="top">
@@ -321,7 +361,13 @@
   <div id="pDica">Toque no texto para mostrar os botões</div>
 </div>
 
+<script src="config.js"></script>
 <script src="app.js"></script>
+<script>
+if ('serviceWorker' in navigator && !(window.claude && window.claude.use) && /^https:|^http:\/\/localhost/.test(location.href)) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
 
 </body>
 </html>

@@ -111,14 +111,16 @@ function render(txt){
 const numSecoes = txt => (String(txt || '').match(/^\s*\[.+\]\s*$/gm) || []).length;
 
 /* ---------- armazenamento: só na conta de quem entrou ---------- */
-let col = null, sermoes = [], carregado = false, aviso = '', logado = false;
+let backend = null, sermoes = [], carregado = false, aviso = '', logado = false;
+/* dentro do Claude usa a conta do Claude; no GitHub Pages usa o Supabase (mesma conta do Cifras do Louvor) */
+const EM_CLAUDE = !!(window.claude && window.claude.use);
 const novoId = () => 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const ordenar = () => sermoes.sort((a, b) => (a.ordem ?? 0) - (b.ordem ?? 0));
 const semPermissao = e => /perm|denied|forbidden|unauth|not.?allowed/i.test(String(e && (e.code || '') + ' ' + (e.message || '')));
 /* grava (ou apaga, se dados === null) um sermão na conta */
 async function salvarSermao(id, dados){
-  if (!col) throw { code:'sem-login' };
-  try { if (dados === null) await col.doc(id).delete(); else await col.doc(id).set(dados); }
+  if (!backend) throw { code:'sem-login' };
+  try { if (dados === null) await backend.apagar(id); else await backend.salvar(id, dados); }
   catch (e) {
     if (semPermissao(e)) { aviso = 'Sua conta não tem permissão para salvar aqui. Peça ao dono do app para dar acesso a você.'; atualizar(); }
     throw e;
@@ -464,7 +466,7 @@ $('edExcluir').onclick = async () => {
 
 /* ---------- Bíblia ---------- */
 let bLivro = +ls.get('bLivro', 42) || 0, bCap = +ls.get('bCap', 1) || 1, bVer = ls.get('bVer', 'arc'), bfs = +ls.get('bfs', 18) || 18;
-let selecao = new Set(), destaque = null, buscaId = 0;
+let selecao = new Set(), destaque = null, buscaId = 0, ultimoCap = '';
 const arq = (ver, b) => 'dados/' + ver + '/' + String(b + 1).padStart(2, '0') + '.json';
 function opcoesLivros(){
   $('bLivro').innerHTML = LIVROS.map(([n], i) => '<option value="' + i + '">' + esc(n) + '</option>').join('');
@@ -509,10 +511,16 @@ async function desenharCap(){
       h += '<div class="vers' + (selecao.has(v) ? ' sel' : '') + '" data-v="' + v + '"><span><sup>' + v + '</sup>' +
         esc(bVer === 'kjv' ? k || '' : a || '') + '</span>' + (bVer === 'lado' ? '<span class="en">' + esc(k || '') + '</span>' : '') + '</div>';
     }
+    const mesmoCap = ultimoCap === bLivro + ':' + bCap; ultimoCap = bLivro + ':' + bCap;
+    /* trocar de versão mantém o mesmo versículo no alto da tela */
+    const topo = $('vBiblia').querySelector('.bTop').getBoundingClientRect().bottom;
+    const ancora = mesmoCap ? [...$('bTexto').querySelectorAll('.vers')].find(d => d.getBoundingClientRect().bottom > topo + 4) : null;
+    const vAncora = ancora ? ancora.dataset.v : null;
     $('bTexto').innerHTML = h;
     mostrarSelBar();
     if (destaque) { const el = $('bTexto').querySelector('[data-v="' + destaque + '"]'); destaque = null; if (el) el.scrollIntoView({ block:'center' }); }
-    else window.scrollTo(0, 0);
+    else if (!mesmoCap) window.scrollTo(0, 0);
+    else if (vAncora) { const el = $('bTexto').querySelector('[data-v="' + vAncora + '"]'); if (el) window.scrollBy(0, el.getBoundingClientRect().top - topo - 6); }
   } catch (e) {
     $('bTexto').innerHTML = '';
     $('bMsg').textContent = 'Não consegui abrir este capítulo. Verifique a internet e tente de novo.';
@@ -533,6 +541,7 @@ $('bFMais').onclick = () => { bfs = Math.min(34, bfs + 2); ls.set('bfs', bfs); $
 $('bFMenos').onclick = () => { bfs = Math.max(13, bfs - 2); ls.set('bfs', bfs); $('bTexto').style.setProperty('--bfs', bfs + 'px'); };
 $('bVoltar').onclick = () => { selecao = new Set(); tela(origemBiblia === 'vBiblia' ? 'vLista' : origemBiblia); if (origemBiblia === 'vVer') desenharVer(); };
 $('bTexto').onclick = e => {
+  if (ignorarClique) { ignorarClique = false; return; }
   const d = e.target.closest('.vers'); if (!d) return;
   const v = +d.dataset.v;
   if (selecao.has(v)) selecao.delete(v); else selecao.add(v);
@@ -611,6 +620,130 @@ $('bRes').onclick = e => {
   abrirBiblia('vBiblia', { b: +d.dataset.b, c: +d.dataset.c, v1: +d.dataset.v, v2: 0 });
 };
 $('navBiblia').onclick = () => abrirBiblia('vLista', null);
+
+/* ---------- etimologia: tocar e segurar uma palavra ---------- */
+let ignorarClique = false, segurar = null;
+function palavraEm(x, y){
+  let no = null, off = 0;
+  if (document.caretPositionFromPoint) { const c = document.caretPositionFromPoint(x, y); if (c) { no = c.offsetNode; off = c.offset; } }
+  else if (document.caretRangeFromPoint) { const c = document.caretRangeFromPoint(x, y); if (c) { no = c.startContainer; off = c.startOffset; } }
+  if (!no || no.nodeType !== 3) return null;
+  const t = no.textContent, L = /[\p{L}\p{M}'’-]/u;
+  let a = off, b = off;
+  while (a > 0 && L.test(t[a - 1])) a--;
+  while (b < t.length && L.test(t[b])) b++;
+  const w = t.slice(a, b).replace(/^['’-]+|['’-]+$/g, '');
+  return w ? { w, el: no.parentElement } : null;
+}
+function iniciarSegurar(x, y){
+  cancelarSegurar();
+  segurar = { x, y, t: setTimeout(() => { const s = segurar; segurar = null; if (s) dispararEtim(s.x, s.y); }, 500) };
+}
+function cancelarSegurar(){ if (segurar) { clearTimeout(segurar.t); segurar = null; } }
+$('bTexto').addEventListener('pointerdown', e => { if (e.button === 0) iniciarSegurar(e.clientX, e.clientY); });
+$('bTexto').addEventListener('pointermove', e => { if (segurar && Math.hypot(e.clientX - segurar.x, e.clientY - segurar.y) > 10) cancelarSegurar(); });
+['pointerup','pointercancel','pointerleave'].forEach(t => $('bTexto').addEventListener(t, cancelarSegurar));
+$('bTexto').addEventListener('scroll', cancelarSegurar, { passive:true });
+window.addEventListener('scroll', cancelarSegurar, { passive:true });
+$('bTexto').addEventListener('contextmenu', e => { e.preventDefault(); cancelarSegurar(); dispararEtim(e.clientX, e.clientY); });
+function dispararEtim(x, y){
+  const p = palavraEm(x, y); if (!p) return;
+  const d = p.el.closest('.vers'); if (!d) return;
+  ignorarClique = true; setTimeout(() => { ignorarClique = false; }, 700);
+  const ingles = bVer === 'kjv' || !!p.el.closest('.en');
+  try { navigator.vibrate?.(15); } catch (e) {}
+  abrirEtim(p.w, +d.dataset.v, ingles);
+}
+const lev = (a, b) => {
+  const m = a.length, n = b.length; if (Math.abs(m - n) > 3) return 9;
+  let prev = Array.from({ length: n + 1 }, (_, j) => j);
+  for (let i = 1; i <= m; i++) { const cur = [i]; for (let j = 1; j <= n; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = cur; }
+  return prev[n];
+};
+const prefixo = (a, b) => { let i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++; return i; };
+function parecido(a, b){
+  if (!a || !b) return 0;
+  if (a === b) return 100;
+  const p = prefixo(a, b), d = lev(a, b), m = Math.min(a.length, b.length);
+  if (p >= 4) return 50 + p;
+  if (m >= 4 && d <= 2) return 45 - d;
+  if (m >= 3 && d <= 1) return 40;
+  return 0;
+}
+/* escolhe as palavras originais do versículo que correspondem à palavra tocada */
+function escolher(palavra, lista, ingles, glo){
+  const w = semAcento(palavra);
+  const pts = lista.map(([num, en, es]) => {
+    let sc = 0;
+    if (ingles) for (const x of en.split(' ')) sc = Math.max(sc, parecido(w, semAcento(x)));
+    else {
+      for (const x of es.split(' ')) sc = Math.max(sc, parecido(w, semAcento(x)));
+      for (const [termo, , n] of glo) if (n === num && termo.split(/[\s/(]+/).some(t => t.length >= 4 && prefixo(w, semAcento(t)) >= 5)) sc = Math.max(sc, 95);
+    }
+    return [num, sc];
+  }).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]);
+  return pts.length ? pts.filter(x => x[1] >= pts[0][1] - 5).slice(0, 2).map(x => x[0]) : [];
+}
+function cartaoEtim(num, st, prov){
+  const e = st[num]; if (!e) return '';
+  const [lem, tr, def, kjv, der] = e;
+  const lingua = num[0] === 'H' ? 'hebraico' : 'grego';
+  let h = '<div class="et' + (prov ? ' prov' : '') + '">' + (prov ? '<div class="muted">Palavra original provável</div>' : '') +
+    '<div><span class="heb" lang="' + (num[0] === 'H' ? 'he' : 'el') + '" dir="auto">' + esc(lem) + '</span></div>' +
+    '<div><span class="tr">' + esc(tr) + '</span> · ' + lingua + ' · <button class="lnk" data-strong="' + esc(num) + '">Strong ' + esc(num) + '</button></div>' +
+    (def ? '<p><b>Significado</b> (inglês): ' + esc(def) + '</p>' : '') +
+    (kjv ? '<p><b>Traduzida na KJV como:</b> ' + esc(kjv) + '</p>' : '') +
+    (der ? '<p><b>Origem:</b> ' + marcarNums(der) + '</p>' : '');
+  /* raízes: segue as palavras de que esta deriva, até 3 níveis */
+  const vistos = new Set([num]), raizes = [];
+  let fila = (der.match(/\b[HG]\d+\b/g) || []).map(n => [n, 1]);
+  while (fila.length && raizes.length < 4) {
+    const [n, nivel] = fila.shift();
+    if (vistos.has(n) || !st[n]) continue; vistos.add(n);
+    raizes.push([n, nivel]);
+    if (nivel < 3) fila = fila.concat((st[n][4].match(/\b[HG]\d+\b/g) || []).map(m => [m, nivel + 1]));
+  }
+  if (raizes.length) h += '<div class="raiz"><b>Raízes</b>' + raizes.map(([n, nv]) => { const [l, t, d] = st[n];
+    return '<p style="margin-left:' + (nv - 1) * 12 + 'px">' + '↳ '.repeat(1) + '<span lang="' + (n[0] === 'H' ? 'he' : 'el') + '" dir="auto" style="font-size:1.15em">' + esc(l) + '</span> <span class="tr">' + esc(t) + '</span> <button class="lnk" data-strong="' + n + '">' + n + '</button> — ' + esc((d || '').slice(0, 140)) + (d && d.length > 140 ? '…' : '') + '</p>'; }).join('') + '</div>';
+  return h + '</div>';
+}
+let etimEstado = null;
+async function abrirEtim(palavra, v, ingles){
+  const ref = ABR[bLivro] + ' ' + bCap + ':' + v;
+  $('etTitulo').textContent = '"' + palavra + '" · ' + ref;
+  $('etCorpo').innerHTML = '<p class="muted">Carregando...</p>';
+  $('etim').classList.remove('hide');
+  try {
+    const [orig, st, glo] = await Promise.all([carregar('dados/orig/' + String(bLivro + 1).padStart(2, '0') + '.json'), carregar('dados/strong.json'), carregar('dados/glossario.json')]);
+    const lista = ((orig[bCap - 1] || [])[v - 1] || []).filter(([n]) => st[n]);
+    if (!lista.length) { $('etCorpo').innerHTML = '<p class="muted">Não há palavras originais ligadas a este versículo.</p>'; return; }
+    const achados = escolher(palavra, lista, ingles, glo);
+    etimEstado = { lista, st, achados, mostrando: achados[0] || null };
+    desenharEtim(palavra);
+  } catch (e) { $('etCorpo').innerHTML = '<p class="muted">Não consegui carregar a etimologia. Verifique a internet.</p>'; }
+}
+function desenharEtim(palavra){
+  const { lista, st, achados, mostrando } = etimEstado;
+  let h = '';
+  if (mostrando) h += cartaoEtim(mostrando, st, achados.includes(mostrando));
+  else h += '<p>Não achei com certeza a palavra original de <b>' + esc(palavra) + '</b>. Escolha abaixo entre as palavras originais deste versículo.</p>';
+  if (achados.length > 1 && mostrando === achados[0]) h += cartaoEtim(achados[1], st, true);
+  h += '<p class="muted" style="margin-top:14px">Palavras originais deste versículo (com a tradução da KJV):</p><div class="chips">' +
+    lista.map(([n, en]) => '<button data-et="' + esc(n) + '" class="' + (n === mostrando ? 'on' : '') + '"><span class="heb2" dir="auto">' + esc(st[n][0]) + '</span> ' + esc(en || st[n][1]) + '</button>').join('') + '</div>' +
+    '<p class="muted" style="font-size:.8rem;margin-top:12px">A ligação entre a palavra em português e a original é feita por aproximação com a Reina-Valera (espanhol) e a King James. Confira sempre o contexto.</p>';
+  $('etCorpo').innerHTML = h;
+  $('etim').querySelector('.sheet').scrollTop = 0;
+}
+$('etCorpo').addEventListener('click', e => {
+  const c = e.target.closest('[data-et]');
+  if (c) { etimEstado.mostrando = c.dataset.et; desenharEtim($('etTitulo').textContent); return; }
+  const s = e.target.closest('[data-strong]');
+  if (s) { fecharEtim(); abrirDic('vBiblia', 'str', s.dataset.strong); }
+});
+function fecharEtim(){ $('etim').classList.add('hide'); }
+$('etFechar').onclick = fecharEtim;
+$('etim').addEventListener('click', e => { if (e.target.id === 'etim') fecharEtim(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('etim').classList.contains('hide')) fecharEtim(); });
 
 /* ---------- dicionários ---------- */
 let dTab = ls.get('dTab', 'glo'), dBuscaId = 0;
@@ -732,36 +865,44 @@ async function iniciar(d){
   else if (d && d.tela === 'vVer' && d.atual) atual = d.atual;
   conectar(d && d.tela === 'vVer' ? d.atual : null);
 }
-function telaEntrar(msg){
-  logado = false; col = null;
+function telaEntrar(msg, comForm){
+  logado = false; backend = null; carregado = false; sermoes = [];
   TELAS.forEach(v => $(v).classList.add('hide'));
-  $('selBar').classList.add('hide');
+  $('selBar').classList.add('hide'); $('etim').classList.add('hide');
   $('vEntrar').classList.remove('hide');
+  $('fEntrar').classList.toggle('hide', !comForm);
   $('entrarMsg').textContent = msg;
 }
-async function conectar(abrirDepois){
+function mostrarApp(nome){
+  logado = true;
+  $('vEntrar').classList.add('hide');
+  if (TELAS.every(v => $(v).classList.contains('hide'))) tela('vLista');
+  $('quem').textContent = nome ? 'Olá, ' + nome : '';
+  $('btnSair').classList.toggle('hide', EM_CLAUDE);
+}
+function conectar(abrirDepois){ return EM_CLAUDE ? conectarClaude(abrirDepois) : conectarSupabase(abrirDepois); }
+
+/* ---- dentro do Claude ---- */
+async function conectarClaude(abrirDepois){
   let falhou = false;
   const timer = setTimeout(() => { if (!carregado) { falhou = true; telaEntrar('Não consegui falar com a sua conta. Verifique a internet e abra o app de novo.'); } }, 15000);
   let db = null, user = null, uid = null;
   try {
-    db = await window.claude?.use?.('db');
+    db = await window.claude.use('db');
     user = db ? await window.claude.use('user') : null;
     uid = user ? await user.id() : null;
   } catch (e) {}
   if (falhou) return;
   if (!db || !uid) { clearTimeout(timer); telaEntrar('Para usar o app, entre com a sua conta do Claude. Cada pessoa vê e guarda só os próprios sermões.'); return; }
-  logado = true;
-  $('vEntrar').classList.add('hide');
-  try {
-    const me = await user.me();
-    const nome = (me && me.name) || ((await user.profiles([uid]))[uid] || {}).name || '';
-    $('quem').textContent = nome ? 'Olá, ' + nome : '';
-  } catch (e) {}
-  col = db.collection('data/users/' + uid);
+  let nome = '';
+  try { const me = await user.me(); nome = (me && me.name) || ((await user.profiles([uid]))[uid] || {}).name || ''; } catch (e) {}
+  mostrarApp(nome);
+  const col = db.collection('data/users/' + uid);
+  backend = { salvar: (id, d) => col.doc(id).set(d), apagar: id => col.doc(id).delete() };
   col.onSnapshot(snap => {
     if (!snap.docs.length && snap.metadata && snap.metadata.fromCache) return;
     clearTimeout(timer);
-    if (falhou) { falhou = false; $('vEntrar').classList.add('hide'); tela('vLista'); }
+    if (falhou) { falhou = false; mostrarApp(nome); }
     const primeira = !carregado;
     sermoes = snap.docs.map(d => ({ ...d.data(), id: d.id })); ordenar();
     carregado = true;
@@ -772,5 +913,106 @@ async function conectar(abrirDepois){
     telaEntrar('Não consegui abrir os sermões da sua conta. Tente abrir o app de novo.');
   });
 }
+
+/* ---- no GitHub Pages: Supabase ---- */
+let sb = null, uidSb = null;
+const CAMPOS_DB = ['ordem','titulo','referencia','serie','status','data','minutos','pregador','conteudo'];
+const deLinha = l => ({ id: l.id, ...Object.fromEntries(CAMPOS_DB.map(k => [k, l[k]])), atualizadoEm: l.updated_at });
+const paraLinha = (id, d) => ({ id, user_id: uidSb, ...Object.fromEntries(CAMPOS_DB.map(k => [k, k === 'ordem' || k === 'minutos' ? (+d[k] || 0) : String(d[k] ?? '')])) });
+const chaveCache = () => 'sermoes.cache.' + uidSb;
+const gravarCache = () => { try { localStorage.setItem(chaveCache(), JSON.stringify(sermoes)); } catch (e) {} };
+const loginSlug = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '.').replace(/^\.|\.$/g, '');
+function erroLogin(e){
+  const m = String(e && e.message || e || '');
+  if (/Invalid login credentials/i.test(m)) return 'Nome/e-mail ou senha incorretos.';
+  if (/already registered|already exists/i.test(m)) return 'Este e-mail já tem conta. Use "Entrar".';
+  if (/at least 6/i.test(m)) return 'A senha precisa ter pelo menos 6 caracteres.';
+  if (/Email not confirmed/i.test(m)) return 'Confirme seu e-mail pelo link que enviamos antes de entrar.';
+  if (/valid email|invalid format/i.test(m)) return 'E-mail inválido.';
+  if (/rate limit/i.test(m)) return 'Muitas tentativas. Espere alguns minutos e tente de novo.';
+  if (/fetch|network/i.test(m)) return 'Sem conexão com a internet.';
+  return 'Algo deu errado: ' + m;
+}
+const carregarScript = src => new Promise((ok, falha) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = falha; document.head.appendChild(s); });
+async function conectarSupabase(abrirDepois){
+  const cfg = window.SERMOES_CONFIG || {};
+  try { if (!window.supabase) await carregarScript('vendor/supabase-2.119.2.js'); }
+  catch (e) { telaEntrar('Não consegui carregar o app. Verifique a internet e abra de novo.'); return; }
+  if (!cfg.url || !window.supabase) { telaEntrar('O app ainda não está configurado (config.js).'); return; }
+  sb = window.supabase.createClient(cfg.url, cfg.key, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'cifras.auth' } });
+  sb.auth.onAuthStateChange((ev, sessao) => { if (ev === 'SIGNED_OUT') telaEntrar('Você saiu. Entre de novo para ver seus sermões.', true); });
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) { telaEntrar('Entre com a mesma conta do Cifras do Louvor. Cada pessoa vê e guarda só os próprios sermões.', true); return; }
+  await entrarSupabase(session.user, abrirDepois);
+}
+async function entrarSupabase(u, abrirDepois){
+  uidSb = u.id;
+  let nome = (u.user_metadata && u.user_metadata.name) || '';
+  backend = {
+    async salvar(id, d){
+      const { data, error } = await sb.from('sermons').upsert(paraLinha(id, d), { onConflict: 'user_id,id' }).select().single();
+      if (error) throw error;
+      const i = sermoes.findIndex(s => s.id === id), novo = deLinha(data);
+      if (i >= 0) sermoes[i] = novo; else sermoes.push(novo);
+      ordenar(); gravarCache(); atualizar();
+    },
+    async apagar(id){
+      const { error } = await sb.from('sermons').delete().eq('id', id);
+      if (error) throw error;
+      sermoes = sermoes.filter(s => s.id !== id); gravarCache(); atualizar();
+    }
+  };
+  /* mostra a última cópia guardada enquanto busca a versão do servidor */
+  try { const c = JSON.parse(localStorage.getItem(chaveCache()) || 'null'); if (Array.isArray(c)) { sermoes = c; ordenar(); carregado = true; } } catch (e) {}
+  mostrarApp(nome); atualizar();
+  if (!nome) sb.from('profiles').select('name').eq('id', u.id).maybeSingle().then(({ data }) => { if (data && data.name) $('quem').textContent = 'Olá, ' + data.name; });
+  await buscarServidor();
+  if (abrirDepois && porId(abrirDepois)) abrir(abrirDepois);
+}
+async function buscarServidor(){
+  if (!sb || !uidSb) return;
+  const { data, error } = await sb.from('sermons').select('*').order('ordem');
+  if (error) {
+    aviso = carregado ? 'Sem internet: mostrando a última cópia salva. Para salvar alterações é preciso estar conectado.' : 'Não consegui buscar seus sermões. Verifique a internet.';
+    carregado = true; atualizar(); return;
+  }
+  sermoes = data.map(deLinha); ordenar(); gravarCache();
+  carregado = true; aviso = ''; atualizar();
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && backend && !EM_CLAUDE && telaAtual !== 'vEdit') buscarServidor(); });
+window.addEventListener('online', () => { if (backend && !EM_CLAUDE) buscarServidor(); });
+let modoCadastro = false;
+function ajustarForm(){
+  $('fNomeBox').classList.toggle('hide', !modoCadastro);
+  $('fQuemLbl').textContent = modoCadastro ? 'E-mail' : 'Nome ou e-mail';
+  $('fEntrarBtn').textContent = modoCadastro ? 'Criar conta' : 'Entrar';
+  $('fTrocar').textContent = modoCadastro ? 'Já tenho conta' : 'Criar conta nova';
+  $('fSenha').autocomplete = modoCadastro ? 'new-password' : 'current-password';
+}
+$('fTrocar').onclick = () => { modoCadastro = !modoCadastro; ajustarForm(); };
+$('fEntrar').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (!sb) return;
+  const quem = $('fQuem').value.trim(), senha = $('fSenha').value, nome = $('fNome').value.trim();
+  if (!quem || !senha || (modoCadastro && !nome)) { $('entrarMsg').textContent = 'Preencha todos os campos.'; return; }
+  $('fEntrarBtn').disabled = true; $('entrarMsg').textContent = modoCadastro ? 'Criando conta...' : 'Entrando...';
+  try {
+    let res;
+    if (modoCadastro) res = await sb.auth.signUp({ email: quem, password: senha, options: { data: { name: nome } } });
+    else res = await sb.auth.signInWithPassword({ email: quem.includes('@') ? quem : loginSlug(quem) + '@acesso.invalid', password: senha });
+    if (res.error) throw res.error;
+    if (!res.data.session) { $('entrarMsg').textContent = 'Conta criada. Confirme pelo link enviado ao seu e-mail e depois entre.'; modoCadastro = false; ajustarForm(); }
+    else { $('fSenha').value = ''; await entrarSupabase(res.data.session.user, null); }
+  } catch (err) { $('entrarMsg').textContent = erroLogin(err); }
+  $('fEntrarBtn').disabled = false;
+});
+let avisoSair = 0;
+$('btnSair').onclick = async () => {
+  if (Date.now() - avisoSair > 4000) { avisoSair = Date.now(); $('btnSair').textContent = 'Sair? Toque de novo'; setTimeout(() => { $('btnSair').textContent = 'Sair'; }, 4000); return; }
+  try { localStorage.removeItem(chaveCache()); } catch (e) {}
+  try { await sb.auth.signOut({ scope: 'local' }); } catch (e) {}
+  $('btnSair').textContent = 'Sair';
+  telaEntrar('Você saiu. Entre de novo para ver seus sermões.', true);
+};
 if (hot?.ready) hot.ready(iniciar); else iniciar(hot?.data ?? {});
 }
