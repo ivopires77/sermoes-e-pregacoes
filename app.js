@@ -325,11 +325,20 @@ const hojeISO = () => { const d = new Date(); return d.getFullYear() + '-' + Str
 /* ---------- lista ---------- */
 function desenharFiltros(){
   const series = [...new Set(sermoes.map(s => (s.serie || '').trim()).filter(Boolean))];
-  const ops = [['todos','Todos'],['rascunho','Rascunhos'],['pronto','Prontos'],['pregado','Pregados'], ...series.map(s => ['serie:' + s, s])];
-  if (!ops.some(o => o[0] === filtro)) filtro = 'todos';
+  const ops = series.map(s => ['serie:' + s, 'Série: ' + s]);
+  if (!['todos','rascunho','pronto','pregado'].includes(filtro) && !ops.some(o => o[0] === filtro)) filtro = 'todos';
   $('filtros').innerHTML = ops.map(([v, t]) => '<button data-f="' + esc(v) + '" class="' + (v === filtro ? 'on' : '') + '">' + esc(t) + '</button>').join('');
+  $('filtros').classList.toggle('hide', !ops.length);
+  /* menu de baixo: situação, com a quantidade de cada uma */
+  const conta = st => sermoes.filter(s => st === 'todos' || (s.status || 'rascunho') === st).length;
+  document.querySelectorAll('#abas button').forEach(b => {
+    b.classList.toggle('on', b.dataset.f === filtro);
+    b.setAttribute('aria-pressed', b.dataset.f === filtro);
+    b.querySelector('b').textContent = carregado ? conta(b.dataset.f) : '';
+  });
 }
-$('filtros').onclick = e => { const b = e.target.closest('button'); if (!b) return; filtro = b.dataset.f; ls.set('filtro', filtro); desenharLista(); };
+$('abas').onclick = e => { const b = e.target.closest('button'); if (!b) return; filtro = b.dataset.f; ls.set('filtro', filtro); desenharLista(); window.scrollTo(0, 0); };
+$('filtros').onclick = e => { const b = e.target.closest('button'); if (!b) return; filtro = filtro === b.dataset.f ? 'todos' : b.dataset.f; ls.set('filtro', filtro); desenharLista(); };
 $('busca').oninput = e => { busca = semAcento(e.target.value.trim()); desenharLista(); };
 function visiveis(){
   return sermoes.filter(s => {

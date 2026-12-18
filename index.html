@@ -197,6 +197,53 @@
   #pSecT:empty { display:none; }
   #pSecT.atraso { color:#f87171; font-weight:700; }
   #pulpito.limpo #pSecT { display:none; }
+  #vLista { padding-bottom:calc(84px + env(safe-area-inset-bottom)); }
+  .abas { position:fixed; left:0; right:0; bottom:0; z-index:20; display:flex; background:var(--bg); border-top:1px solid var(--line); padding:6px 6px calc(6px + env(safe-area-inset-bottom)); box-shadow:0 -4px 16px rgba(0,0,0,.08); }
+  .abas button { flex:1; border:0; background:none; border-radius:12px; padding:6px 2px; font-size:.74rem; font-weight:600; color:var(--muted); display:flex; flex-direction:column; align-items:center; gap:2px; min-height:52px; }
+  .abas .ic { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+  .abas b { font-size:.7rem; font-weight:700; }
+  .abas b:empty { display:none; }
+  .abas button.on { color:var(--accent); background:var(--card); }
+  .hide .abas, #vLista.hide .abas { display:none; }
+  /* ---- capa do login ---- */
+  #vEntrar { min-height:100vh; min-height:100dvh; display:flex; flex-direction:column; }
+  #vEntrar.hide { display:none; }
+  .capa { position:relative; overflow:hidden; text-align:center; padding:calc(48px + env(safe-area-inset-top)) 24px 64px; }
+  .capa h1 { font-size:1.9rem; margin:14px 0 6px; letter-spacing:-.01em; }
+  .capaSub { margin:0; font-size:1rem; opacity:.85; }
+  .capaIcone { border-radius:22px; box-shadow:0 10px 30px rgba(0,0,0,.25); position:relative; }
+  .capaVers { margin:22px auto 0; max-width:30ch; font-family:Georgia,"Times New Roman",serif; font-style:italic; font-size:1.02rem; line-height:1.5; opacity:.92; }
+  .capaVers cite { display:block; font-style:normal; font-family:system-ui,sans-serif; font-size:.8rem; letter-spacing:.06em; text-transform:uppercase; margin-top:6px; opacity:.8; }
+  .capaArte { position:absolute; inset:auto -10% -30px -10%; width:120%; height:auto; fill:none; stroke-width:3; stroke-linecap:round; pointer-events:none; }
+  .capa > *:not(.capaArte) { position:relative; }
+  .cartao { width:min(440px, calc(100% - 32px)); margin:-34px auto 24px; background:var(--bg); border:1px solid var(--line); border-radius:18px; padding:18px 18px 8px; box-shadow:0 12px 40px rgba(15,23,42,.14); position:relative; }
+  .cartao #entrarMsg { margin:0 0 4px; }
+  .cartao #entrarMsg:empty { display:none; }
+  .cartao label:first-of-type { margin-top:4px; }
+  .cartao #fEntrarBtn, .cartao #fNovaBtn { flex:1; }
+  /* modelo A: azul */
+  .capa-a .capa { background:linear-gradient(160deg,#1e3a8a 0%,#1d4ed8 55%,#3b82f6 100%); color:#fff; }
+  .capa-a .capaArte { stroke:rgba(255,255,255,.14); }
+  .capa-a .capaIcone { box-shadow:0 10px 30px rgba(0,0,0,.35), 0 0 0 3px rgba(255,255,255,.25); }
+  /* modelo B: noite */
+  .capa-b { background:#0b1220; }
+  .capa-b .capa { background:radial-gradient(120% 70% at 50% 0%, rgba(96,165,250,.45) 0%, rgba(30,58,138,.35) 35%, #0b1220 75%); color:#e5edff; padding-bottom:40px; }
+  .capa-b .capa h1 { font-family:Georgia,"Times New Roman",serif; font-weight:700; font-size:2.1rem; }
+  .capa-b .capaArte { stroke:rgba(147,197,253,.10); }
+  .capa-b .capaVers { color:#bfdbfe; }
+  .capa-b .cartao { margin-top:0; background:#111a2e; border-color:#22304d; color:#e5edff; box-shadow:none; }
+  .capa-b .cartao input { background:#0b1220 !important; color:#e5edff !important; border-color:#2b3a5c !important; }
+  .capa-b .cartao label, .capa-b .cartao .muted { color:#9fb3d9; }
+  .capa-b .cartao button:not(.pri) { background:#16223b; color:#e5edff; border-color:#2b3a5c; }
+  /* modelo C: claro */
+  .capa-c { background:#f3f6fb; }
+  .capa-c .capa { color:#1e3a8a; padding-bottom:40px; }
+  .capa-c .capa h1 { font-family:Georgia,"Times New Roman",serif; font-size:2.1rem; color:#172554; }
+  .capa-c .capaSub { color:#334155; }
+  .capa-c .capaArte { stroke:rgba(29,78,216,.10); inset:10px -10% auto -10%; }
+  .capa-c .capaVers { color:#1e40af; border-top:1px solid #c7d2fe; border-bottom:1px solid #c7d2fe; padding:12px 0; }
+  .capa-c .cartao { margin-top:0; background:#fff; color:#1b1b1f; border-color:#dde3ec; box-shadow:0 8px 30px rgba(15,23,42,.08); }
+  .capa-c .cartao input { background:#fff !important; color:#1b1b1f !important; }
   .creditos { color:var(--muted); font-size:.78rem; line-height:1.5; margin:24px 0 10px; }
   .creditos a { color:inherit; }
 </style>
@@ -204,17 +251,24 @@
 <body>
 
 <!-- ENTRAR -->
-<div class="wrap hide" id="vEntrar">
-  <h1>Sermões e Pregações</h1>
-  <div class="aviso" style="margin-top:16px"><b>É preciso entrar com usuário.</b><br><span id="entrarMsg"></span></div>
+<div class="hide capa-a" id="vEntrar">
+  <header class="capa">
+    <svg class="capaArte" viewBox="0 0 400 400" aria-hidden="true"><path d="M40 330c60-30 110-30 160 0 50-30 100-30 160 0" /><path d="M40 360c60-30 110-30 160 0 50-30 100-30 160 0" /></svg>
+    <img class="capaIcone" src="icon.svg" alt="" width="84" height="84">
+    <h1>Sermões e Pregações</h1>
+    <p class="capaSub">Prepare, organize e pregue a Palavra.</p>
+    <blockquote class="capaVers">“Que pregues a palavra, instes a tempo e fora de tempo.”<cite>2 Timóteo 4:2</cite></blockquote>
+  </header>
+  <div class="cartao">
+    <p class="muted" id="entrarMsg" role="status"></p>
   <form id="fEntrar" class="hide" autocomplete="on">
     <div id="fNomeBox" class="hide"><label for="fNome">Seu nome</label><input type="text" id="fNome" autocomplete="name"></div>
     <label for="fQuem" id="fQuemLbl">Nome ou e-mail</label><input type="text" id="fQuem" autocomplete="username" autocapitalize="none">
     <label for="fSenha">Senha</label><input type="password" id="fSenha" autocomplete="current-password" style="width:100%;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:1rem">
     <div class="bar" style="margin-top:14px"><button class="pri" id="fEntrarBtn" type="submit">Entrar</button><button type="button" id="fTrocar">Criar conta nova</button></div>
-    <p class="muted">Use a mesma conta do Cifras do Louvor. Esqueceu a senha? Fale com o líder do ministério.</p>
+    <p class="muted">Esqueceu a senha? Fale com o líder do ministério.</p>
   </form>
-  <form id="fNova" class="hide" autocomplete="on">
+    <form id="fNova" class="hide" autocomplete="on">
     <p style="margin-top:14px"><b>Crie sua senha nova.</b> A senha atual é provisória.</p>
     <input type="text" id="fNovaUser" autocomplete="username" class="hide" tabindex="-1" aria-hidden="true">
     <label for="fNova1">Senha nova (mínimo 6 caracteres)</label><input type="password" id="fNova1" autocomplete="new-password" style="width:100%;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:1rem">
@@ -222,6 +276,7 @@
     <div class="bar" style="margin-top:14px"><button class="pri" id="fNovaBtn" type="submit">Salvar senha</button></div>
     <p class="muted">A senha nova vale também para o Cifras do Louvor.</p>
   </form>
+  </div>
 </div>
 
 <!-- LISTA -->
@@ -244,8 +299,13 @@
     <div class="bar" style="margin-top:8px"><button class="pri" id="bkRestaurar">Restaurar</button><button id="bkFechar">Cancelar</button></div>
   </div>
   <div class="msg muted" id="bkMsg"></div>
-  <div class="creditos">Bíblia: Almeida ARC 1911 com ortografia atualizada (domínio público). Almeida Revista e Atualizada (ARA), Nova Almeida Atualizada (NAA), NVI, NTLH e NVT abrem no site bible.com, pois têm direitos autorais. Etimologia: concordância Strong por palavra da KJV e da Reina-Valera 1865 (CC0). Dicionários: Strong (1890, edição digital Open Scriptures, CC BY-SA) e Easton (1897, domínio público), em inglês; glossário teológico em português próprio deste app.</div>
-  <div class="versao">versão 9 · troca de senha</div>
+  <div class="versao">versão 10 · menu de baixo</div>
+  <nav class="abas" id="abas" aria-label="Filtrar sermões">
+    <button data-f="todos"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h6v14H4zM14 5h6v14h-6z"/></svg>Todos<b></b></button>
+    <button data-f="rascunho"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg>Rascunhos<b></b></button>
+    <button data-f="pronto"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M8 12.5l3 3 5-6"/></svg>Prontos<b></b></button>
+    <button data-f="pregado"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6"/></svg>Pregados<b></b></button>
+  </nav>
 </div>
 
 <!-- VER -->
@@ -360,6 +420,7 @@
   <input type="search" id="dBusca" aria-label="Buscar no dicionário">
   <div class="muted msg" id="dMsg"></div>
   <div id="dRes"></div>
+  <div class="creditos">Fontes: Strong (1890, edição digital Open Scriptures, CC BY-SA) e Easton (1897, domínio público); glossário próprio deste app.</div>
 </div>
 
 <!-- ETIMOLOGIA -->
