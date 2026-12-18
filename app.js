@@ -1088,6 +1088,7 @@ function telaEntrar(msg, comForm){
   $('selBar').classList.add('hide'); $('etim').classList.add('hide');
   $('vEntrar').classList.remove('hide');
   $('fEntrar').classList.toggle('hide', !comForm);
+  if (comForm) $('fNova').classList.add('hide');
   $('entrarMsg').textContent = msg;
 }
 function mostrarApp(nome){
@@ -1162,7 +1163,28 @@ async function conectarSupabase(abrirDepois){
   if (!session) { telaEntrar('Entre com a mesma conta do Cifras do Louvor. Cada pessoa vê e guarda só os próprios sermões.', true); return; }
   await entrarSupabase(session.user, abrirDepois);
 }
+/* senha provisória: pede a senha nova antes de abrir o app */
+function pedirSenhaNova(u){
+  return new Promise(pronto => {
+    telaEntrar('Bem-vindo! Antes de começar, troque a senha provisória.', false);
+    $('fNova').classList.remove('hide'); $('fNovaUser').value = u.email || '';
+    $('fNova').onsubmit = async e => {
+      e.preventDefault();
+      const a = $('fNova1').value, b = $('fNova2').value;
+      if (a.length < 6) { $('entrarMsg').textContent = 'A senha precisa ter pelo menos 6 caracteres.'; return; }
+      if (a !== b) { $('entrarMsg').textContent = 'As duas senhas estão diferentes.'; return; }
+      if (a === '123456') { $('entrarMsg').textContent = 'Escolha uma senha diferente da provisória.'; return; }
+      $('fNovaBtn').disabled = true; $('entrarMsg').textContent = 'Salvando...';
+      const { data, error } = await sb.auth.updateUser({ password: a, data: { trocar_senha: false } });
+      $('fNovaBtn').disabled = false;
+      if (error) { $('entrarMsg').textContent = /different from the old|same/i.test(error.message) ? 'Escolha uma senha diferente da atual.' : erroLogin(error); return; }
+      $('fNova1').value = $('fNova2').value = ''; $('fNova').classList.add('hide');
+      pronto(data.user || u);
+    };
+  });
+}
 async function entrarSupabase(u, abrirDepois){
+  if (u.user_metadata && u.user_metadata.trocar_senha) u = await pedirSenhaNova(u);
   uidSb = u.id;
   let nome = (u.user_metadata && u.user_metadata.name) || '';
   backend = {

@@ -214,6 +214,14 @@
     <div class="bar" style="margin-top:14px"><button class="pri" id="fEntrarBtn" type="submit">Entrar</button><button type="button" id="fTrocar">Criar conta nova</button></div>
     <p class="muted">Use a mesma conta do Cifras do Louvor. Esqueceu a senha? Fale com o líder do ministério.</p>
   </form>
+  <form id="fNova" class="hide" autocomplete="on">
+    <p style="margin-top:14px"><b>Crie sua senha nova.</b> A senha atual é provisória.</p>
+    <input type="text" id="fNovaUser" autocomplete="username" class="hide" tabindex="-1" aria-hidden="true">
+    <label for="fNova1">Senha nova (mínimo 6 caracteres)</label><input type="password" id="fNova1" autocomplete="new-password" style="width:100%;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:1rem">
+    <label for="fNova2">Repita a senha nova</label><input type="password" id="fNova2" autocomplete="new-password" style="width:100%;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:1rem">
+    <div class="bar" style="margin-top:14px"><button class="pri" id="fNovaBtn" type="submit">Salvar senha</button></div>
+    <p class="muted">A senha nova vale também para o Cifras do Louvor.</p>
+  </form>
 </div>
 
 <!-- LISTA -->
@@ -237,7 +245,7 @@
   </div>
   <div class="msg muted" id="bkMsg"></div>
   <div class="creditos">Bíblia: Almeida ARC 1911 com ortografia atualizada (domínio público). Almeida Revista e Atualizada (ARA), Nova Almeida Atualizada (NAA), NVI, NTLH e NVT abrem no site bible.com, pois têm direitos autorais. Etimologia: concordância Strong por palavra da KJV e da Reina-Valera 1865 (CC0). Dicionários: Strong (1890, edição digital Open Scriptures, CC BY-SA) e Easton (1897, domínio público), em inglês; glossário teológico em português próprio deste app.</div>
-  <div class="versao">versão 8 · marcar onde parei no púlpito</div>
+  <div class="versao">versão 9 · troca de senha</div>
 </div>
 
 <!-- VER -->
