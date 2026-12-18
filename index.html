@@ -171,6 +171,29 @@
   .chips button { padding:6px 10px; font-size:.86rem; border-radius:999px; }
   .chips button.on { background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
   .chips .heb2 { font-size:1.05rem; }
+  .tempoBox { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:10px 12px; margin-top:10px; }
+  .tempoBox .cab { display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:space-between; }
+  .tempoBox .cab b { font-size:.95rem; }
+  .tempoBox .fonte { font-size:.75rem; border:1px solid var(--line); border-radius:999px; padding:1px 8px; color:var(--muted); }
+  .tempoBox .fonte.ia { color:var(--accent); border-color:var(--accent); }
+  .tempoBox ol { list-style:none; margin:8px 0 4px; padding:0; }
+  .tempoBox li { display:grid; grid-template-columns:3.2em 1fr auto; gap:2px 8px; padding:5px 0; border-top:1px solid var(--line); align-items:baseline; }
+  .tempoBox li:first-child { border-top:0; }
+  .tempoBox .min { font-weight:800; color:var(--accent); font-variant-numeric:tabular-nums; }
+  .tempoBox .faixa { color:var(--muted); font-size:.78rem; font-variant-numeric:tabular-nums; }
+  .tempoBox .mot { grid-column:2 / 4; color:var(--muted); font-size:.82rem; }
+  .tempoBox .barra { display:flex; height:6px; border-radius:3px; overflow:hidden; margin-top:6px; gap:2px; }
+  .tempoBox .barra i { background:var(--accent); opacity:.85; }
+  .tempoBox .barra i:nth-child(even) { opacity:.45; }
+  .tempoBox .acoes { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+  .tempoBox .obs { font-size:.84rem; margin-top:6px; }
+  .tempoBox .velho { color:var(--danger); font-size:.82rem; margin-top:6px; }
+  .serm .sec .sm { float:right; font-weight:700; color:var(--accent); font-variant-numeric:tabular-nums; }
+  #pulpito .serm .sec .sm { color:#60a5fa; }
+  #pSecT { font-size:.85rem; color:#9ca3af; font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-align:center; padding:3px 12px 0; min-height:1.2em; }
+  #pSecT:empty { display:none; }
+  #pSecT.atraso { color:#f87171; font-weight:700; }
+  #pulpito.limpo #pSecT { display:none; }
   .creditos { color:var(--muted); font-size:.78rem; line-height:1.5; margin:24px 0 10px; }
   .creditos a { color:inherit; }
 </style>
@@ -211,7 +234,7 @@
   </div>
   <div class="msg muted" id="bkMsg"></div>
   <div class="creditos">Bíblia: Almeida ARC 1911 com ortografia atualizada (domínio público) e King James Version (domínio público). NVI e NVT abrem no site bible.com, pois têm direitos autorais. Etimologia: concordância Strong por palavra da KJV e da Reina-Valera 1865 (CC0). Dicionários: Strong (1890, edição digital Open Scriptures, CC BY-SA) e Easton (1897, domínio público), em inglês; glossário teológico em português próprio deste app.</div>
-  <div class="versao">versão 5 · etimologia · GitHub Pages</div>
+  <div class="versao">versão 6 · tempo por tópico com IA</div>
 </div>
 
 <!-- VER -->
@@ -232,6 +255,7 @@
     <button id="fMais">A+</button>
   </div>
   <div class="muted" id="tInfo" style="margin-top:6px"></div>
+  <div id="tempoBox" class="tempoBox hide"></div>
   <div class="serm" id="verTexto"></div>
   <div class="rolaVer"><button id="vVel">1x</button><button id="vScroll">▶ Rolar</button></div>
 </div>
@@ -352,6 +376,7 @@
     </div>
   </div>
   <div id="pProg"><i></i></div>
+  <div id="pSecT" aria-live="polite"></div>
   <div id="pScrollBox"><div class="serm" id="pTexto"></div></div>
   <div class="bot">
     <button id="pAnt" aria-label="Seção anterior">◀ Seção</button>

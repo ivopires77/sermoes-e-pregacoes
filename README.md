@@ -2,7 +2,7 @@
 
 App web para pastores e pregadores, no mesmo estilo do app **Cifras do Louvor**. Funciona no celular, tablet e computador, inclusive **sem internet**, e pode ser instalado na tela inicial.
 
-**Endereço (depois de ligar o GitHub Pages):** https://ivopires77.github.io/sermoes-e-pregacoes/
+**Endereço (depois de ligar o GitHub Pages):** https://ivopires77.github.io/sermoes/
 
 ## O que tem
 
@@ -16,6 +16,9 @@ App web para pastores e pregadores, no mesmo estilo do app **Cifras do Louvor**.
   - `-> aplicação` → chamada prática
   - `- item` → lista
 - **Modo púlpito**: tela cheia, fundo preto, letra grande, cronômetro com meta (muda de cor nos 5 minutos finais e fica vermelho ao passar), navegação por seções, rolagem automática, "Só tópicos".
+- **Tempo por tópico**: os minutos da pregação (por exemplo, 40) são divididos entre as seções do esboço. O botão "✨ Dividir com IA" pede ao Claude que leia o teor de cada seção (versículos, ilustrações, aplicações, papel na mensagem) e reparta o tempo, com um motivo curto por seção e uma dica de ritmo. Sem IA, o app faz uma estimativa automática pelo conteúdo. No púlpito, cada seção mostra até que minuto deve ir e o aviso fica vermelho quando passa.
+  - No GitHub Pages a IA roda na Edge Function `dividir-tempo` do Supabase (`supabase/functions/dividir-tempo`), que só atende usuários logados. Ela precisa do segredo `ANTHROPIC_API_KEY` em Supabase → Edge Functions → Secrets. Sem a chave, o app usa a estimativa automática.
+  - Dentro do Claude (artefato), usa a IA do próprio Claude.
 - **Etimologia**: na Bíblia, toque e segure uma palavra para ver a palavra original em hebraico ou grego, o significado, a origem e as raízes.
 - **Bíblia**: Almeida ARC 1911 (ortografia atualizada) e King James (inglês), lado a lado, busca por referência ou palavra, e "Inserir no sermão". NVI e NVT abrem no bible.com.
 - **Dicionários**: glossário teológico em português (71 termos), léxico de Strong (hebraico e grego, 14.197 verbetes) e Dicionário Bíblico de Easton (3.961 verbetes, em inglês).
@@ -44,7 +47,7 @@ App web para pastores e pregadores, no mesmo estilo do app **Cifras do Louvor**.
 
 1. O repositório precisa ser **público** (no plano grátis do GitHub, o Pages só funciona em repositório público): **Settings → General → Danger Zone → Change visibility → Public**.
 2. **Settings → Pages → Build and deployment → Deploy from a branch**, escolha `main` e a pasta `/ (root)`, e salve.
-3. Em 1 ou 2 minutos o app fica em `https://ivopires77.github.io/sermoes-e-pregacoes/`.
+3. Em 1 ou 2 minutos o app fica em `https://ivopires77.github.io/sermoes/`.
 
 Para rodar no computador: `python3 -m http.server` nesta pasta e abrir `http://localhost:8000`.
 

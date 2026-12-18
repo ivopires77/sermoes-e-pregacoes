@@ -110,6 +110,171 @@ function render(txt){
 }
 const numSecoes = txt => (String(txt || '').match(/^\s*\[.+\]\s*$/gm) || []).length;
 
+/* ---------- tempo por tópico ----------
+   Divide os minutos da pregação entre as seções [ ... ] do esboço.
+   - IA: lê o teor de cada seção e propõe o tempo (Claude, pela função do Supabase ou pelo próprio Claude).
+   - Sem IA: estimativa automática pelo conteúdo (palavras, versículos, ilustrações, aplicações). */
+function partesSecoes(txt){
+  const out = []; let cur = null;
+  for (const l0 of String(txt || '').replace(/\r/g,'').split('\n')){
+    const l = l0.trim(), m = l.match(/^\[(.+)\]$/);
+    if (m) { cur = { titulo: m[1].trim(), linhas: [] }; out.push(cur); continue; }
+    if (!l) continue;
+    if (!cur) continue;            // texto antes da 1ª seção não conta
+    cur.linhas.push(l);
+  }
+  return out;
+}
+const hashTxt = s => { let h = 5381; s = String(s); for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
+const chaveTempo = s => hashTxt(partesSecoes(s.conteudo).map(p => p.titulo + '\n' + p.linhas.join('\n')).join('\n§\n') + '|' + (+s.minutos || 0));
+function estimarSecao(p){
+  let pal = 0, vs = 0, il = 0, ap = 0, pt = 0;
+  for (const l of p.linhas){
+    pal += l.split(/\s+/).filter(Boolean).length;
+    if (/^>/.test(l)) vs++; else if (/^!/.test(l)) il++; else if (/^(->|→)/.test(l)) ap++; else if (/^(\d+|[IVX]+)[.)]\s|^[a-z]\)\s/.test(l)) pt++;
+  }
+  /* esboço é resumo: cada linha vira fala. ~1 min p/ 45 palavras de esboço + tempo de ler/explicar cada item */
+  let m = pal / 45 + vs * 0.8 + il * 1.6 + ap * 1 + pt * 0.6;
+  const t = semAcento(p.titulo);
+  if (/oracao/.test(t)) m = Math.max(1, Math.min(m, 3));
+  else if (/leitura/.test(t)) m = Math.max(1.5, m);
+  else if (/introd/.test(t)) m = Math.max(3, m);
+  else if (/apelo|convite/.test(t)) m = Math.max(2, m);
+  else if (/conclus/.test(t)) m = Math.max(2, m);
+  else if (/proposi|tema/.test(t)) m = Math.max(1, m);
+  return Math.max(1, m);
+}
+/* inteiros que somam exatamente o total, mínimo 1 por seção (maiores restos) */
+function repartir(pesos, total){
+  const n = pesos.length; if (!n) return [];
+  if (!total) return pesos.map(p => Math.max(1, Math.round(p)));
+  if (total <= n) return pesos.map((p, i) => i < total ? 1 : 0);
+  const soma = pesos.reduce((a, b) => a + b, 0) || n;
+  const livre = total - n, brutos = pesos.map(p => (p || 0) / soma * livre);
+  const base = brutos.map(Math.floor); let falta = livre - base.reduce((a, b) => a + b, 0);
+  brutos.map((b, i) => [b - base[i], i]).sort((a, b) => b[0] - a[0]).slice(0, falta).forEach(([, i]) => base[i]++);
+  return base.map(b => b + 1);
+}
+function estimarTempos(s){
+  const ps = partesSecoes(s.conteudo), total = +s.minutos || 0;
+  const mins = repartir(ps.map(estimarSecao), total);
+  return { fonte: 'auto', chave: chaveTempo(s), total: mins.reduce((a, b) => a + b, 0), secoes: ps.map((p, i) => ({ titulo: p.titulo, min: mins[i], motivo: '' })), obs: '' };
+}
+function limparTempos(t){
+  if (!t || typeof t !== 'object' || !Array.isArray(t.secoes)) return null;
+  return {
+    fonte: t.fonte === 'ia' ? 'ia' : 'auto', chave: String(t.chave || ''), total: +t.total || 0, obs: String(t.obs || '').slice(0, 600),
+    secoes: t.secoes.slice(0, 60).map(x => ({ titulo: String(x && x.titulo || '').slice(0, 120), min: Math.max(0, Math.min(600, Math.round(+(x && x.min) || 0))), motivo: String(x && x.motivo || '').slice(0, 300) }))
+  };
+}
+/* plano em uso: o salvo (se ainda bate com o esboço) ou a estimativa automática */
+function planoTempo(s){
+  if (!s || !numSecoes(s.conteudo)) return null;
+  const t = limparTempos(s.tempos), n = partesSecoes(s.conteudo).length;
+  if (t && t.secoes.length === n) return { ...t, velho: t.chave !== chaveTempo(s) };
+  return { ...estimarTempos(s), velho: false };
+}
+const PROMPT_TEMPO = (s, ps) => `Você é um pastor experiente em homilética ajudando um pregador a administrar o tempo no púlpito.
+
+Sermão: "${s.titulo || 'sem título'}"${s.referencia ? ' — texto-base ' + s.referencia : ''}.
+Tempo total disponível: ${s.minutos} minutos.
+
+Abaixo está o esboço dividido em ${ps.length} seções numeradas. Convenções do esboço: linhas com ">" são versículos a ler, "!" são ilustrações/histórias, "->" são aplicações, "1." e "a)" são pontos e subpontos.
+
+${ps.map((p, i) => `### Seção ${i} — ${p.titulo}\n${p.linhas.join('\n') || '(vazia)'}`).join('\n\n')}
+
+Tarefa: divida os ${s.minutos} minutos entre as seções considerando o TEOR de cada uma — densidade doutrinária, quantidade de texto bíblico a ler e explicar, ilustrações (que tomam tempo para contar), aplicações, e o papel da seção na pregação (introdução breve e envolvente, desenvolvimento com mais peso, conclusão e apelo objetivos, oração curta). Seções vazias ficam com pouco tempo.
+Use minutos inteiros, no mínimo 1 por seção, somando exatamente ${s.minutos}.
+Para cada seção dê um motivo curto (até 15 palavras) em português do Brasil.
+Em "observacao", dê uma dica prática e curta sobre o ritmo desta pregação (até 30 palavras).
+Responda somente com JSON no formato {"secoes":[{"indice":0,"minutos":5,"motivo":"..."}],"observacao":"..."}.`;
+/* recebe a resposta da IA e ajusta para somar exatamente o total */
+function aplicarRespostaIA(s, ps, r){
+  const arr = Array.isArray(r && r.secoes) ? r.secoes : [];
+  const pesos = ps.map((p, i) => { const x = arr.find(a => +a.indice === i) || arr[i]; return Math.max(0.5, +(x && x.minutos) || 0); });
+  const mins = repartir(pesos, +s.minutos);
+  return limparTempos({
+    fonte: 'ia', chave: chaveTempo(s), total: +s.minutos, obs: r && r.observacao,
+    secoes: ps.map((p, i) => { const x = arr.find(a => +a.indice === i) || arr[i]; return { titulo: p.titulo, min: mins[i], motivo: x && x.motivo }; })
+  });
+}
+let iaTempoOcupado = false;
+async function pedirIA(s, ps){
+  if (EM_CLAUDE) {
+    const sample = await window.claude.use('sample');
+    if (!sample) throw { code: 'sem-ia' };
+    return await sample.json(PROMPT_TEMPO(s, ps), { modelTier: 'default' });
+  }
+  if (!sb) throw { code: 'sem-ia' };
+  const { data, error } = await sb.functions.invoke('dividir-tempo', { body: {
+    titulo: s.titulo || '', referencia: s.referencia || '', minutos: +s.minutos,
+    secoes: ps.map(p => ({ titulo: p.titulo, texto: p.linhas.join('\n') }))
+  } });
+  if (error) {
+    let code = 'erro';
+    try { const j = await error.context.json(); code = j && j.erro || code; } catch (e) {}
+    throw { code };
+  }
+  return data;
+}
+async function dividirComIA(){
+  const s = porId(atual); if (!s || iaTempoOcupado) return;
+  const ps = partesSecoes(s.conteudo);
+  const msg = t => { const el = $('tempoMsg'); if (el) el.textContent = t; };
+  if (!ps.length) { msg('O esboço precisa de seções como [Introdução], [Desenvolvimento]...'); return; }
+  if (!(+s.minutos > 0)) { msg('Defina a duração (minutos) em Editar antes de dividir o tempo.'); return; }
+  iaTempoOcupado = true; desenharTempo(s); msg('A IA está lendo o esboço e dividindo o tempo...');
+  try {
+    const r = await pedirIA(s, ps);
+    const t = aplicarRespostaIA(s, ps, r);
+    await salvarSermao(s.id, { ...semId(porId(s.id) || s), tempos: t });
+    iaTempoOcupado = false; desenharVer();
+  } catch (e) {
+    iaTempoOcupado = false; desenharTempo(s);
+    const c = e && e.code;
+    msg(c === 'sem-chave' ? 'A IA ainda não foi ativada no servidor (falta a chave da API no Supabase). Usando a estimativa automática.'
+      : c === 'not_granted' || c === 'sem-ia' ? 'A IA não está disponível aqui. Usando a estimativa automática.'
+      : c === 'rate_limited' || c === 'limite' ? 'Muitos pedidos agora. Espere um pouco e tente de novo.'
+      : c === 'sem-login' ? 'Entre na sua conta para usar a IA.'
+      : 'Não consegui falar com a IA agora (' + (c || 'erro') + '). Tente de novo.');
+  }
+}
+async function usarAutomatico(){
+  const s = porId(atual); if (!s) return;
+  try { await salvarSermao(s.id, { ...semId(s), tempos: null }); desenharVer(); } catch (e) {}
+}
+function desenharTempo(s){
+  const box = $('tempoBox'), pl = planoTempo(s);
+  if (!pl) { box.classList.add('hide'); return; }
+  box.classList.remove('hide');
+  let acc = 0;
+  const linhas = pl.secoes.map(x => { const de = acc; acc += x.min; return '<li><span class="min">' + x.min + "'</span><span>" + esc(x.titulo) + '</span><span class="faixa">' + de + '–' + acc + "'</span>" + (x.motivo ? '<span class="mot">' + esc(x.motivo) + '</span>' : '') + '</li>'; }).join('');
+  const tot = acc || 1;
+  box.innerHTML =
+    '<div class="cab"><b>⏱ Tempo por tópico · ' + acc + ' min</b>' + (pl.fonte === 'ia' ? '<span class="fonte ia" title="Dividido pela IA" aria-label="Dividido pela IA">✨</span>' : '<span class="fonte">estimativa automática</span>') + '</div>' +
+    '<div class="barra" aria-hidden="true">' + pl.secoes.map(x => '<i style="flex:' + (x.min / tot) + '"></i>').join('') + '</div>' +
+    '<ol>' + linhas + '</ol>' +
+    (pl.obs ? '<div class="obs">💡 ' + esc(pl.obs) + '</div>' : '') +
+    (pl.velho ? '<div class="velho">O esboço ou a duração mudou depois desta divisão. Peça de novo à IA.</div>' : '') +
+    (!(+s.minutos > 0) ? '<div class="muted" style="margin-top:6px">Sem duração definida: tempos estimados pelo tamanho do esboço. Defina os minutos em Editar.</div>' : '') +
+    '<div class="acoes"><button class="pri" id="tIA"' + (iaTempoOcupado ? ' disabled' : '') + '>' + (iaTempoOcupado ? 'Dividindo...' : pl.fonte === 'ia' ? '✨ Dividir de novo com IA' : '✨ Dividir com IA') + '</button>' +
+    (pl.fonte === 'ia' ? '<button id="tAuto">Usar estimativa automática</button>' : '') + '</div>' +
+    '<div class="muted" id="tempoMsg" style="margin-top:6px"></div>';
+  $('tIA').onclick = dividirComIA;
+  if ($('tAuto')) $('tAuto').onclick = usarAutomatico;
+}
+/* marca os minutos ao lado de cada seção do texto */
+function marcarMinutos(cont, s){
+  const pl = planoTempo(s); if (!pl) return;
+  let acc = 0;
+  cont.querySelectorAll('.sec').forEach((el, i) => {
+    const x = pl.secoes[i]; if (!x) return;
+    const de = acc; acc += x.min; el.dataset.ate = acc;
+    const sp = document.createElement('span'); sp.className = 'sm'; sp.textContent = x.min + "' · " + de + '–' + acc + "'";
+    el.appendChild(sp);
+  });
+}
+
 /* ---------- armazenamento: só na conta de quem entrou ---------- */
 let backend = null, sermoes = [], carregado = false, aviso = '', logado = false;
 /* dentro do Claude usa a conta do Claude; no GitHub Pages usa o Supabase (mesma conta do Cifras do Louvor) */
@@ -238,7 +403,9 @@ function desenharVer(){
   $('tMarcar').textContent = st === 'pregado' ? 'Pregado ✓' : 'Marcar como pregado';
   $('tMarcar').disabled = st === 'pregado';
   const n = numSecoes(s.conteudo);
-  $('tInfo').textContent = n ? n + ' seções' + (s.minutos ? ' · cerca de ' + Math.round(s.minutos / n) + ' min por seção' : '') : '';
+  $('tInfo').textContent = n ? n + ' seções' + (s.minutos ? ' · ' + s.minutos + ' min no total' : '') : '';
+  marcarMinutos($('verTexto'), s);
+  desenharTempo(s);
 }
 document.addEventListener('click', e => {
   const a = e.target.closest('a.ref'); if (!a) return;
@@ -305,6 +472,7 @@ function desenharPulpito(){
   $('pRef').textContent = [s.referencia, s.minutos ? 'meta ' + s.minutos + ' min' : ''].filter(Boolean).join(' · ');
   $('pTexto').innerHTML = (s.conteudo || '').trim() ? render(s.conteudo) : '<p>Sem esboço.</p>';
   $('pTexto').querySelectorAll('a.ref').forEach(a => a.replaceWith(a.textContent));
+  marcarMinutos($('pTexto'), s);
   $('pTexto').style.setProperty('--pfs', pfs + 'px');
   $('pTopicos').classList.toggle('on', soTopicos);
   marcarSecao(); tique();
@@ -318,6 +486,7 @@ function secaoAtual(){
 function marcarSecao(){
   const i = secaoAtual(), ss = secoes();
   ss.forEach((el, k) => el.classList.toggle('atual', k === i));
+  tempoSecao();
   $('pAnt').disabled = i <= 0 && $('pScrollBox').scrollTop < 5;
   $('pProx').disabled = i >= ss.length - 1;
 }
@@ -363,6 +532,17 @@ function tique(){
   $('relogio').classList.toggle('aviso', !!meta && ms >= meta - 300000 && ms < meta);
   $('relogio').classList.toggle('vermelho', !!meta && ms >= meta);
   $('pProg').firstElementChild.style.width = meta ? Math.min(100, ms / meta * 100) + '%' : '0';
+  tempoSecao();
+}
+/* no púlpito: até quando a seção atual deveria ir, e aviso se passou */
+function tempoSecao(){
+  const el = $('pSecT'); if (!el) return;
+  const ss = secoes(), i = Math.max(0, secaoAtual()), sec = ss[i];
+  if (!sec || !sec.dataset.ate) { el.textContent = ''; el.classList.remove('atraso'); return; }
+  const ate = +sec.dataset.ate * 60000, ms = decorrido(), nome = sec.firstChild ? sec.firstChild.textContent : '';
+  const atraso = relAcum + (relOn ? 1 : 0) > 0 && ms > ate;
+  el.textContent = atraso ? nome + ': passou ' + mmss(ms - ate) : nome + ': até ' + sec.dataset.ate + "'";
+  el.classList.toggle('atraso', atraso);
 }
 $('relogio').onclick = () => {
   if (relOn) { relAcum += Date.now() - relIni; relOn = false; clearInterval(relTimer); }
@@ -448,6 +628,7 @@ $('edSalvar').onclick = async () => {
     const id = editando || novoId();
     const velho = porId(id);
     dados.ordem = velho ? (velho.ordem ?? 0) : sermoes.reduce((a, s) => Math.max(a, s.ordem ?? 0), 0) + 1;
+    dados.tempos = velho && velho.tempos ? velho.tempos : null;
     await salvarSermao(id, dados);
     editando = id;
     $('edSalvoMsg').textContent = 'Salvo.';
@@ -839,7 +1020,8 @@ $('bkRestaurar').onclick = async () => {
       await salvarSermao(String(x.id || novoId()).slice(0, 60).replace(/[^\w-]/g, '_'), {
         ordem: +x.ordem || k + 1, titulo: String(x.titulo || ''), referencia: String(x.referencia || ''),
         serie: String(x.serie || ''), status: STATUS[x.status] ? x.status : 'rascunho', data: String(x.data || ''),
-        minutos: +x.minutos || 0, pregador: String(x.pregador || ''), conteudo: String(x.conteudo || ''), atualizadoEm: String(x.atualizadoEm || new Date().toISOString())
+        minutos: +x.minutos || 0, pregador: String(x.pregador || ''), conteudo: String(x.conteudo || ''), atualizadoEm: String(x.atualizadoEm || new Date().toISOString()),
+        tempos: limparTempos(x.tempos)
       });
     }
     $('bkBox').classList.add('hide'); $('bkTexto').value = ''; $('bkMsg').textContent = 'Backup restaurado.';
@@ -917,8 +1099,8 @@ async function conectarClaude(abrirDepois){
 /* ---- no GitHub Pages: Supabase ---- */
 let sb = null, uidSb = null;
 const CAMPOS_DB = ['ordem','titulo','referencia','serie','status','data','minutos','pregador','conteudo'];
-const deLinha = l => ({ id: l.id, ...Object.fromEntries(CAMPOS_DB.map(k => [k, l[k]])), atualizadoEm: l.updated_at });
-const paraLinha = (id, d) => ({ id, user_id: uidSb, ...Object.fromEntries(CAMPOS_DB.map(k => [k, k === 'ordem' || k === 'minutos' ? (+d[k] || 0) : String(d[k] ?? '')])) });
+const deLinha = l => ({ id: l.id, ...Object.fromEntries(CAMPOS_DB.map(k => [k, l[k]])), tempos: limparTempos(l.tempos), atualizadoEm: l.updated_at });
+const paraLinha = (id, d) => ({ id, user_id: uidSb, ...Object.fromEntries(CAMPOS_DB.map(k => [k, k === 'ordem' || k === 'minutos' ? (+d[k] || 0) : String(d[k] ?? '')])), tempos: limparTempos(d.tempos) });
 const chaveCache = () => 'sermoes.cache.' + uidSb;
 const gravarCache = () => { try { localStorage.setItem(chaveCache(), JSON.stringify(sermoes)); } catch (e) {} };
 const loginSlug = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '.').replace(/^\.|\.$/g, '');

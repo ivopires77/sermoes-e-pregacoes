@@ -34,3 +34,9 @@ create trigger sermons_touch before update on public.sermons for each row execut
 revoke all on public.sermons from anon;
 revoke truncate, references, trigger on public.sermons from authenticated;
 grant select, insert, update, delete on public.sermons to authenticated;
+
+-- tempo por tópico (dividido pela IA ou estimado automaticamente)
+alter table public.sermons add column if not exists tempos jsonb;
+alter table public.sermons drop constraint if exists sermons_tempos_check;
+alter table public.sermons add constraint sermons_tempos_check
+  check (tempos is null or (jsonb_typeof(tempos) = 'object' and pg_column_size(tempos) <= 20000));
