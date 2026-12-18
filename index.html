@@ -233,8 +233,8 @@
     <div class="bar" style="margin-top:8px"><button class="pri" id="bkRestaurar">Restaurar</button><button id="bkFechar">Cancelar</button></div>
   </div>
   <div class="msg muted" id="bkMsg"></div>
-  <div class="creditos">Bíblia: Almeida ARC 1911 com ortografia atualizada (domínio público) e King James Version (domínio público). NVI e NVT abrem no site bible.com, pois têm direitos autorais. Etimologia: concordância Strong por palavra da KJV e da Reina-Valera 1865 (CC0). Dicionários: Strong (1890, edição digital Open Scriptures, CC BY-SA) e Easton (1897, domínio público), em inglês; glossário teológico em português próprio deste app.</div>
-  <div class="versao">versão 6 · tempo por tópico com IA</div>
+  <div class="creditos">Bíblia: Almeida ARC 1911 com ortografia atualizada (domínio público) e King James Version (domínio público). Almeida Revista e Atualizada (ARA), Nova Almeida Atualizada (NAA), NVI, NTLH e NVT abrem no site bible.com, pois têm direitos autorais. Etimologia: concordância Strong por palavra da KJV e da Reina-Valera 1865 (CC0). Dicionários: Strong (1890, edição digital Open Scriptures, CC BY-SA) e Easton (1897, domínio público), em inglês; glossário teológico em português próprio deste app.</div>
+  <div class="versao">versão 7 · ARA, NVI e NTLH</div>
 </div>
 
 <!-- VER -->
@@ -308,7 +308,7 @@
     </div>
     <div class="bar" style="margin-top:8px">
       <div class="seg" role="group" aria-label="Versão">
-        <button data-v="arc">Almeida</button><button data-v="kjv">King James</button><button data-v="lado">Lado a lado</button>
+        <button data-v="arc">Almeida</button><button data-v="kjv">King James (inglês)</button><button data-v="lado">Lado a lado</button>
       </div>
       <button id="bAnt" aria-label="Capítulo anterior">◀</button>
       <button id="bProx" aria-label="Próximo capítulo">▶</button>
@@ -331,8 +331,11 @@
     <div class="bar">
       <button class="pri" id="selInserir">Inserir no sermão</button>
       <button id="selCopiar">Copiar</button>
-      <button id="selNvi">NVI</button>
-      <button id="selNvt">NVT</button>
+      <button data-ext="ARA" title="Almeida Revista e Atualizada">ARA</button>
+      <button data-ext="NVI">NVI</button>
+      <button data-ext="NTLH">NTLH</button>
+      <button data-ext="NAA" title="Nova Almeida Atualizada">NAA</button>
+      <button data-ext="NVT">NVT</button>
       <button id="selLimpar">Limpar</button>
     </div>
   </div>

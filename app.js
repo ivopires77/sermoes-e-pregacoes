@@ -78,7 +78,9 @@ function lerRef(txt){
   return { b, c, v1: m[3] ? +m[3] : 0, v2: m[4] ? +m[4] : 0 };
 }
 const nomeRef = r => ABR[r.b] + ' ' + r.c + (r.v1 ? ':' + r.v1 + (r.v2 && r.v2 !== r.v1 ? '-' + r.v2 : '') : '');
-const YV = { NVI:129, NVT:1930 };
+/* versões com direitos autorais: abrem no bible.com */
+const YV = { ARA:1608, NAA:1840, NVI:129, NTLH:211, NVT:1930 };
+const EXTERNAS = ['ARA','NVI','NTLH','NAA','NVT'];
 const linkYV = (r, ver) => 'https://www.bible.com/bible/' + YV[ver] + '/' + LIVROS[r.b][1] + '.' + r.c + (r.v1 ? '.' + r.v1 + (r.v2 && r.v2 !== r.v1 ? '-' + r.v2 : '') : '') + '.' + ver;
 function refHtml(txt){
   const r = lerRef(txt);
@@ -96,7 +98,7 @@ function render(txt){
     if ((m = l.match(/^\[(.+)\]$/))) { html += '<div class="sec" data-sec="' + (secN++) + '">' + esc(m[1]) + '</div>'; continue; }
     if ((m = l.match(/^>\s?(.*)$/))) {
       const p = m[1].match(/^(.*)\(([^()]+)\)\s*$/);
-      html += '<div class="vs">' + (p && lerRef(p[2].replace(/\s+(ARC|KJV|NVI|NVT)$/i, '')) ? esc(p[1]) + '(' + refHtml(p[2].replace(/\s+(ARC|KJV|NVI|NVT)$/i, '')) + ')' : esc(m[1])) + '</div>';
+      html += '<div class="vs">' + (p && lerRef(p[2].replace(/\s+(ARC|KJV|NVI|NVT|ARA|NAA|NTLH)$/i, '')) ? esc(p[1]) + '(' + refHtml(p[2].replace(/\s+(ARC|KJV|NVI|NVT|ARA|NAA|NTLH)$/i, '')) + ')' : esc(m[1])) + '</div>';
       continue;
     }
     if (/^(\d+|[IVX]+)[.)]\s/.test(l)) { html += '<div class="pt">' + esc(l) + '</div>'; continue; }
@@ -672,7 +674,7 @@ async function desenharCap(){
   $('bAnt').disabled = bLivro === 0 && bCap === 1;
   $('bProx').disabled = bLivro === LIVROS.length - 1 && bCap === LIVROS[bLivro][2];
   const r = { b: bLivro, c: bCap };
-  $('bExt').innerHTML = 'Este capítulo em: <a href="' + linkYV(r, 'NVI') + '" target="_blank" rel="noopener">NVI</a><a href="' + linkYV(r, 'NVT') + '" target="_blank" rel="noopener">NVT</a>';
+  $('bExt').innerHTML = 'Este capítulo em: ' + EXTERNAS.map(v => '<a href="' + linkYV(r, v) + '" target="_blank" rel="noopener">' + v + '</a>').join('');
   $('bTexto').style.setProperty('--bfs', bfs + 'px');
   $('bTexto').classList.toggle('lado', bVer === 'lado');
   $('bMsg').textContent = '';
@@ -686,7 +688,7 @@ async function desenharCap(){
     if ($('bTexto').dataset.pedido !== pedido) return;
     const pt = arc ? arc[bCap - 1] || [] : [], en = kjv ? kjv[bCap - 1] || [] : [];
     const n = Math.max(pt.length, en.length);
-    let h = '<h3>' + esc(LIVROS[bLivro][0]) + ' ' + bCap + (bVer === 'kjv' ? ' <span class="lingua">KJV</span>' : bVer === 'lado' ? ' <span class="lingua">ARC · KJV</span>' : ' <span class="lingua">ARC 1911</span>') + '</h3>';
+    let h = '<h3>' + esc(LIVROS[bLivro][0]) + ' ' + bCap + (bVer === 'kjv' ? ' <span class="lingua">KJV · inglês</span>' : bVer === 'lado' ? ' <span class="lingua">ARC · KJV</span>' : ' <span class="lingua">ARC 1911</span>') + '</h3>';
     for (let v = 1; v <= n; v++) {
       const a = pt[v - 1], k = en[v - 1];
       h += '<div class="vers' + (selecao.has(v) ? ' sel' : '') + '" data-v="' + v + '"><span><sup>' + v + '</sup>' +
@@ -764,8 +766,7 @@ function abrirExterno(ver){
   const url = linkYV({ b: bLivro, c: bCap, v1: vs[0], v2: vs[vs.length - 1] }, ver);
   const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove();
 }
-$('selNvi').onclick = () => abrirExterno('NVI');
-$('selNvt').onclick = () => abrirExterno('NVT');
+document.querySelectorAll('#selBar [data-ext]').forEach(b => b.onclick = () => abrirExterno(b.dataset.ext));
 $('selLimpar').onclick = () => { selecao = new Set(); $('bTexto').querySelectorAll('.vers.sel').forEach(d => d.classList.remove('sel')); mostrarSelBar(); };
 
 /* ir para referência ou buscar palavra em toda a Bíblia */
@@ -789,7 +790,7 @@ $('bIr').onclick = async () => {
     }));
   }
   if (id !== buscaId) return;
-  $('bMsg').textContent = res.length ? res.length + (res.length >= MAX ? '+ ' : ' ') + 'versículos com "' + q + '"' + (ver === 'arc' ? ' (Almeida)' : ' (King James)') : 'Nenhum versículo com "' + q + '".';
+  $('bMsg').textContent = res.length ? res.length + (res.length >= MAX ? '+ ' : ' ') + 'versículos com "' + q + '"' + (ver === 'arc' ? ' (Almeida)' : ' (King James, inglês)') : 'Nenhum versículo com "' + q + '".';
   $('bRes').innerHTML = (res.length ? '<button id="bFecharRes">Fechar resultados</button>' : '') + res.map(([b, c, v, t, p]) =>
     '<div class="r" data-b="' + b + '" data-c="' + c + '" data-v="' + v + '"><b>' + ABR[b] + ' ' + c + ':' + v + '</b> ' +
     esc(t.slice(0, p)) + '<mark>' + esc(t.slice(p, p + termo.length)) + '</mark>' + esc(t.slice(p + termo.length)) + '</div>').join('');

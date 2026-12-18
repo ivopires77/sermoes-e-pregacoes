@@ -20,7 +20,7 @@ App web para pastores e pregadores, no mesmo estilo do app **Cifras do Louvor**.
   - No GitHub Pages a IA roda na Edge Function `dividir-tempo` do Supabase (`supabase/functions/dividir-tempo`), que só atende usuários logados. Ela precisa do segredo `ANTHROPIC_API_KEY` em Supabase → Edge Functions → Secrets. Sem a chave, o app usa a estimativa automática.
   - Dentro do Claude (artefato), usa a IA do próprio Claude.
 - **Etimologia**: na Bíblia, toque e segure uma palavra para ver a palavra original em hebraico ou grego, o significado, a origem e as raízes.
-- **Bíblia**: Almeida ARC 1911 (ortografia atualizada) e King James (inglês), lado a lado, busca por referência ou palavra, e "Inserir no sermão". NVI e NVT abrem no bible.com.
+- **Bíblia**: Almeida ARC 1911 (ortografia atualizada) e King James (inglês), lado a lado, busca por referência ou palavra, e "Inserir no sermão". ARA (Almeida Revista e Atualizada), NAA (Nova Almeida Atualizada), NVI, NTLH e NVT abrem no bible.com, pois têm direitos autorais. A King James do app é a original em inglês (a única livre de direitos).
 - **Dicionários**: glossário teológico em português (71 termos), léxico de Strong (hebraico e grego, 14.197 verbetes) e Dicionário Bíblico de Easton (3.961 verbetes, em inglês).
 
 ## Arquivos
