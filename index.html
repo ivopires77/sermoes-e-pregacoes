@@ -12,7 +12,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Sermões">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="claude:search" content="App para pastores e pregadores organizarem seus sermões: esboços privados de cada usuário com texto bíblico, série e situação, modo púlpito em tela cheia com cronômetro e navegação por seções, Bíblia Almeida 1911 e King James para leitura e busca, e dicionários bíblicos (glossário teológico, léxico Strong de hebraico e grego, Easton).">
+<meta name="claude:search" content="App para pastores e pregadores organizarem seus sermões: esboços privados de cada usuário com texto bíblico, série e situação, modo púlpito em tela cheia com cronômetro e navegação por seções, Bíblia Almeida 1911 para leitura e busca, e dicionários bíblicos (glossário teológico, léxico Strong de hebraico e grego, Easton).">
 <style>
   :root { --bg:#fff; --fg:#1b1b1f; --muted:#6b6b76; --accent:#1d4ed8; --on-accent:#fff; --verso:#1e3a8a; --card:#f3f5f9; --line:#dde3ec; --danger:#b91c1c; --ok:#15803d; }
   @media (prefers-color-scheme: dark) {
@@ -190,6 +190,9 @@
   .tempoBox .velho { color:var(--danger); font-size:.82rem; margin-top:6px; }
   .serm .sec .sm { float:right; font-weight:700; color:var(--accent); font-variant-numeric:tabular-nums; }
   #pulpito .serm .sec .sm { color:#60a5fa; }
+  #pTexto { -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
+  #pulpito .serm .parei { background:rgba(96,165,250,.22); box-shadow:inset 5px 0 0 #60a5fa; border-radius:6px; padding-left:14px; padding-right:6px; }
+  #pulpito .serm .parei::after { content:' 📍'; font-size:.8em; }
   #pSecT { font-size:.85rem; color:#9ca3af; font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-align:center; padding:3px 12px 0; min-height:1.2em; }
   #pSecT:empty { display:none; }
   #pSecT.atraso { color:#f87171; font-weight:700; }
@@ -233,8 +236,8 @@
     <div class="bar" style="margin-top:8px"><button class="pri" id="bkRestaurar">Restaurar</button><button id="bkFechar">Cancelar</button></div>
   </div>
   <div class="msg muted" id="bkMsg"></div>
-  <div class="creditos">Bíblia: Almeida ARC 1911 com ortografia atualizada (domínio público) e King James Version (domínio público). Almeida Revista e Atualizada (ARA), Nova Almeida Atualizada (NAA), NVI, NTLH e NVT abrem no site bible.com, pois têm direitos autorais. Etimologia: concordância Strong por palavra da KJV e da Reina-Valera 1865 (CC0). Dicionários: Strong (1890, edição digital Open Scriptures, CC BY-SA) e Easton (1897, domínio público), em inglês; glossário teológico em português próprio deste app.</div>
-  <div class="versao">versão 7 · ARA, NVI e NTLH</div>
+  <div class="creditos">Bíblia: Almeida ARC 1911 com ortografia atualizada (domínio público). Almeida Revista e Atualizada (ARA), Nova Almeida Atualizada (NAA), NVI, NTLH e NVT abrem no site bible.com, pois têm direitos autorais. Etimologia: concordância Strong por palavra da KJV e da Reina-Valera 1865 (CC0). Dicionários: Strong (1890, edição digital Open Scriptures, CC BY-SA) e Easton (1897, domínio público), em inglês; glossário teológico em português próprio deste app.</div>
+  <div class="versao">versão 8 · marcar onde parei no púlpito</div>
 </div>
 
 <!-- VER -->
@@ -307,9 +310,6 @@
       <select id="bCap" class="sel" aria-label="Capítulo" style="flex:0 1 90px"></select>
     </div>
     <div class="bar" style="margin-top:8px">
-      <div class="seg" role="group" aria-label="Versão">
-        <button data-v="arc">Almeida</button><button data-v="kjv">King James (inglês)</button><button data-v="lado">Lado a lado</button>
-      </div>
       <button id="bAnt" aria-label="Capítulo anterior">◀</button>
       <button id="bProx" aria-label="Próximo capítulo">▶</button>
       <button id="bFMenos">A−</button><button id="bFMais">A+</button>
@@ -373,6 +373,7 @@
     <div class="l2">
       <button id="relogio" aria-label="Cronômetro">▶ 0:00</button>
       <button id="pZerar">Zerar</button>
+      <button id="pMarca" class="hide" aria-label="Ir para onde parei">📍 Onde parei</button>
       <button id="pTopicos">Só tópicos</button>
       <button id="pFMenos">A−</button>
       <button id="pFMais">A+</button>

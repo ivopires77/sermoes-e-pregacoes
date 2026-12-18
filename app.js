@@ -1,6 +1,6 @@
 /* Sermões e Pregações — app.js
    Sermões privados por conta (db em data/users/<id>), com reserva neste aparelho.
-   Bíblia ARC 1911 + KJV (domínio público) em dados/, dicionários em dados/. */
+   Bíblia ARC 1911 (domínio público) em dados/, dicionários em dados/. */
 {
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
@@ -90,23 +90,25 @@ function refHtml(txt){
 /* ---------- render do esboço ---------- */
 let soTopicos = ls.get('soTopicos','0') === '1';
 function render(txt){
-  let html = '', secN = 0;
+  let html = '', secN = 0, nl = -1;
   for (const l0 of String(txt || '').replace(/\r/g,'').split('\n')){
+    nl++;
     const l = l0.trim();
     if (!l) continue;
     let m;
-    if ((m = l.match(/^\[(.+)\]$/))) { html += '<div class="sec" data-sec="' + (secN++) + '">' + esc(m[1]) + '</div>'; continue; }
+    const dl = ' data-l="' + nl + '"';
+    if ((m = l.match(/^\[(.+)\]$/))) { html += '<div class="sec"' + dl + ' data-sec="' + (secN++) + '">' + esc(m[1]) + '</div>'; continue; }
     if ((m = l.match(/^>\s?(.*)$/))) {
       const p = m[1].match(/^(.*)\(([^()]+)\)\s*$/);
-      html += '<div class="vs">' + (p && lerRef(p[2].replace(/\s+(ARC|KJV|NVI|NVT|ARA|NAA|NTLH)$/i, '')) ? esc(p[1]) + '(' + refHtml(p[2].replace(/\s+(ARC|KJV|NVI|NVT|ARA|NAA|NTLH)$/i, '')) + ')' : esc(m[1])) + '</div>';
+      html += '<div class="vs"' + dl + '>' + (p && lerRef(p[2].replace(/\s+(ARC|KJV|NVI|NVT|ARA|NAA|NTLH)$/i, '')) ? esc(p[1]) + '(' + refHtml(p[2].replace(/\s+(ARC|KJV|NVI|NVT|ARA|NAA|NTLH)$/i, '')) + ')' : esc(m[1])) + '</div>';
       continue;
     }
-    if (/^(\d+|[IVX]+)[.)]\s/.test(l)) { html += '<div class="pt">' + esc(l) + '</div>'; continue; }
-    if (/^[a-z]\)\s/.test(l)) { html += '<div class="sub">' + esc(l) + '</div>'; continue; }
-    if ((m = l.match(/^(?:->|→)\s?(.*)$/))) { html += '<div class="ap">' + esc(m[1]) + '</div>'; continue; }
-    if ((m = l.match(/^!\s?(.*)$/))) { if (!soTopicos) html += '<div class="il">' + esc(m[1]) + '</div>'; continue; }
-    if ((m = l.match(/^[-•*]\s(.*)$/))) { html += '<div class="li">' + esc(m[1]) + '</div>'; continue; }
-    if (!soTopicos) html += '<p>' + esc(l) + '</p>';
+    if (/^(\d+|[IVX]+)[.)]\s/.test(l)) { html += '<div class="pt"' + dl + '>' + esc(l) + '</div>'; continue; }
+    if (/^[a-z]\)\s/.test(l)) { html += '<div class="sub"' + dl + '>' + esc(l) + '</div>'; continue; }
+    if ((m = l.match(/^(?:->|→)\s?(.*)$/))) { html += '<div class="ap"' + dl + '>' + esc(m[1]) + '</div>'; continue; }
+    if ((m = l.match(/^!\s?(.*)$/))) { if (!soTopicos) html += '<div class="il"' + dl + '>' + esc(m[1]) + '</div>'; continue; }
+    if ((m = l.match(/^[-•*]\s(.*)$/))) { html += '<div class="li"' + dl + '>' + esc(m[1]) + '</div>'; continue; }
+    if (!soTopicos) html += '<p' + dl + '>' + esc(l) + '</p>';
   }
   return html;
 }
@@ -475,6 +477,7 @@ function desenharPulpito(){
   $('pTexto').innerHTML = (s.conteudo || '').trim() ? render(s.conteudo) : '<p>Sem esboço.</p>';
   $('pTexto').querySelectorAll('a.ref').forEach(a => a.replaceWith(a.textContent));
   marcarMinutos($('pTexto'), s);
+  mostrarMarca();
   $('pTexto').style.setProperty('--pfs', pfs + 'px');
   $('pTopicos').classList.toggle('on', soTopicos);
   marcarSecao(); tique();
@@ -500,6 +503,38 @@ function irSecao(d){
   $('pScrollBox').scrollTop = ss[i].offsetTop - $('pScrollBox').offsetTop - 8;
 }
 $('pScrollBox').addEventListener('scroll', marcarSecao, { passive:true });
+
+/* púlpito: toque e segure um trecho para marcar onde parou (fica salvo neste aparelho) */
+const chaveMarca = () => 'parei.' + atual;
+function mostrarMarca(){
+  const l = ls.get(chaveMarca(), '');
+  $('pTexto').querySelectorAll('.parei').forEach(el => el.classList.remove('parei'));
+  const el = l !== '' ? $('pTexto').querySelector('[data-l="' + l + '"]') : null;
+  if (el) el.classList.add('parei');
+  $('pMarca').classList.toggle('hide', !el);
+}
+let segP = null, ignorarCliqueP = false;
+function marcarAqui(el){
+  const l = el.dataset.l, mesma = ls.get(chaveMarca(), '') === l;
+  if (mesma) { try { localStorage.removeItem(chaveMarca()); } catch (e) {} }
+  else ls.set(chaveMarca(), l);
+  try { navigator.vibrate?.(30); } catch (e) {}
+  mostrarMarca();
+}
+$('pTexto').addEventListener('pointerdown', e => {
+  if (e.button !== 0) return;
+  const el = e.target.closest('[data-l]'); if (!el) return;
+  segP = { x: e.clientX, y: e.clientY, t: setTimeout(() => { segP = null; ignorarCliqueP = true; marcarAqui(el); }, 550) };
+});
+$('pTexto').addEventListener('pointermove', e => { if (segP && Math.hypot(e.clientX - segP.x, e.clientY - segP.y) > 10) { clearTimeout(segP.t); segP = null; } });
+['pointerup','pointercancel','pointerleave'].forEach(t => $('pTexto').addEventListener(t, () => { if (segP) { clearTimeout(segP.t); segP = null; } }));
+$('pScrollBox').addEventListener('scroll', () => { if (segP) { clearTimeout(segP.t); segP = null; } }, { passive:true });
+$('pTexto').addEventListener('contextmenu', e => e.preventDefault());
+$('pTexto').addEventListener('click', e => { if (ignorarCliqueP) { ignorarCliqueP = false; e.preventDefault(); e.stopPropagation(); } }, true);
+$('pMarca').onclick = () => {
+  const el = $('pTexto').querySelector('.parei'); if (!el) return;
+  $('pScrollBox').scrollTop = el.offsetTop - $('pScrollBox').offsetTop - $('pScrollBox').clientHeight / 3;
+};
 function abrirPulpito(){
   $('pulpito').classList.add('on'); desenharPulpito(); $('pScrollBox').scrollTop = 0; marcarSecao();
   try { document.documentElement.requestFullscreen?.().catch(() => {}); } catch (e) {}
@@ -648,7 +683,7 @@ $('edExcluir').onclick = async () => {
 };
 
 /* ---------- Bíblia ---------- */
-let bLivro = +ls.get('bLivro', 42) || 0, bCap = +ls.get('bCap', 1) || 1, bVer = ls.get('bVer', 'arc'), bfs = +ls.get('bfs', 18) || 18;
+let bLivro = +ls.get('bLivro', 42) || 0, bCap = +ls.get('bCap', 1) || 1, bVer = 'arc', bfs = +ls.get('bfs', 18) || 18;
 let selecao = new Set(), destaque = null, buscaId = 0, ultimoCap = '';
 const arq = (ver, b) => 'dados/' + ver + '/' + String(b + 1).padStart(2, '0') + '.json';
 function opcoesLivros(){
@@ -719,7 +754,6 @@ $('bLivro').onchange = e => { bLivro = +e.target.value; bCap = 1; selecao = new 
 $('bCap').onchange = e => { bCap = +e.target.value; selecao = new Set(); desenharCap(); };
 $('bAnt').onclick = () => irCap(-1);
 $('bProx').onclick = () => irCap(1);
-document.querySelector('#vBiblia .seg').onclick = e => { const b = e.target.closest('button'); if (!b) return; bVer = b.dataset.v; desenharCap(); };
 $('bFMais').onclick = () => { bfs = Math.min(34, bfs + 2); ls.set('bfs', bfs); $('bTexto').style.setProperty('--bfs', bfs + 'px'); };
 $('bFMenos').onclick = () => { bfs = Math.max(13, bfs - 2); ls.set('bfs', bfs); $('bTexto').style.setProperty('--bfs', bfs + 'px'); };
 $('bVoltar').onclick = () => { selecao = new Set(); tela(origemBiblia === 'vBiblia' ? 'vLista' : origemBiblia); if (origemBiblia === 'vVer') desenharVer(); };
