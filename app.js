@@ -110,41 +110,25 @@ function render(txt){
 }
 const numSecoes = txt => (String(txt || '').match(/^\s*\[.+\]\s*$/gm) || []).length;
 
-/* ---------- armazenamento ---------- */
-const KEY = 'sermoes_v1';
-let modo = 'carregando', col = null, sermoes = [], carregado = false, aviso = '';
+/* ---------- armazenamento: só na conta de quem entrou ---------- */
+let col = null, sermoes = [], carregado = false, aviso = '', logado = false;
 const novoId = () => 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-function lerLocal(){ try { const a = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
-function gravarLocal(){ try { localStorage.setItem(KEY, JSON.stringify(sermoes)); return true; } catch (e) { return false; } }
 const ordenar = () => sermoes.sort((a, b) => (a.ordem ?? 0) - (b.ordem ?? 0));
 const semPermissao = e => /perm|denied|forbidden|unauth|not.?allowed/i.test(String(e && (e.code || '') + ' ' + (e.message || '')));
-function irParaLocal(motivo){
-  modo = 'local'; col = null; aviso = motivo;
-  const locais = lerLocal(), ids = new Set(locais.map(s => s.id));
-  sermoes = [...locais, ...sermoes.filter(s => !ids.has(s.id))]; ordenar(); gravarLocal();
-}
-/* grava (ou apaga, se dados === null) um sermão */
+/* grava (ou apaga, se dados === null) um sermão na conta */
 async function salvarSermao(id, dados){
-  if (modo === 'nuvem') {
-    try { if (dados === null) await col.doc(id).delete(); else await col.doc(id).set(dados); return; }
-    catch (e) {
-      if (!semPermissao(e)) throw e;
-      irParaLocal('Sua conta não pode salvar na nuvem nesta página, então os sermões ficam salvos neste aparelho.');
-    }
+  if (!col) throw { code:'sem-login' };
+  try { if (dados === null) await col.doc(id).delete(); else await col.doc(id).set(dados); }
+  catch (e) {
+    if (semPermissao(e)) { aviso = 'Sua conta não tem permissão para salvar aqui. Peça ao dono do app para dar acesso a você.'; atualizar(); }
+    throw e;
   }
-  const i = sermoes.findIndex(s => s.id === id);
-  if (dados === null) { if (i >= 0) sermoes.splice(i, 1); }
-  else if (i >= 0) sermoes[i] = { ...dados, id }; else sermoes.push({ ...dados, id });
-  ordenar();
-  if (!gravarLocal()) aviso = 'Este navegador não está deixando salvar. Copie o backup para não perder.';
-  atualizar();
 }
 const semId = s => { const { id, ...r } = s; return r; };
 
 function atualizar(){
   const n = sermoes.length, preg = sermoes.filter(s => s.status === 'pregado').length;
-  const onde = modo === 'nuvem' ? 'salvos na sua conta, só você vê' : modo === 'local' ? 'salvos neste aparelho' : '';
-  $('status').textContent = carregado ? n + (n === 1 ? ' sermão' : ' sermões') + (preg ? ' · ' + preg + ' pregado' + (preg === 1 ? '' : 's') : '') + (onde ? ' · ' + onde : '') : 'Carregando...';
+  $('status').textContent = carregado ? n + (n === 1 ? ' sermão' : ' sermões') + (preg ? ' · ' + preg + ' pregado' + (preg === 1 ? '' : 's') : '') + ' · só você vê' : 'Carregando...';
   $('bkMsg').textContent = aviso;
   desenharLista();
   if (telaAtual === 'vVer') desenharVer();
@@ -368,13 +352,13 @@ $('pScroll').onclick = () => {
   if (rolando) { ult = 0; acum = 0; requestAnimationFrame(passo); }
 };
 $('pVel').onclick = () => { const v = [0.5,1,1.5,2,3]; vel = v[(v.indexOf(vel)+1) % v.length]; $('pVel').textContent = vel + 'x'; };
-/* cronômetro: amarelo nos 5 min finais, vermelho ao passar da meta */
+/* cronômetro: azul nos 5 min finais, vermelho ao passar da meta */
 const decorrido = () => relAcum + (relOn ? Date.now() - relIni : 0);
 const mmss = ms => { const t = Math.floor(ms / 1000); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2,'0'); };
 function tique(){
   const s = porId(atual), ms = decorrido(), meta = (s && s.minutos ? s.minutos : 0) * 60000;
   $('relogio').textContent = (relOn ? '⏸ ' : '▶ ') + mmss(ms) + (meta ? ' / ' + s.minutos + "'" : '');
-  $('relogio').classList.toggle('amarelo', !!meta && ms >= meta - 300000 && ms < meta);
+  $('relogio').classList.toggle('aviso', !!meta && ms >= meta - 300000 && ms < meta);
   $('relogio').classList.toggle('vermelho', !!meta && ms >= meta);
   $('pProg').firstElementChild.style.width = meta ? Math.min(100, ms / meta * 100) + '%' : '0';
 }
@@ -748,31 +732,44 @@ async function iniciar(d){
   else if (d && d.tela === 'vVer' && d.atual) atual = d.atual;
   conectar(d && d.tela === 'vVer' ? d.atual : null);
 }
+function telaEntrar(msg){
+  logado = false; col = null;
+  TELAS.forEach(v => $(v).classList.add('hide'));
+  $('selBar').classList.add('hide');
+  $('vEntrar').classList.remove('hide');
+  $('entrarMsg').textContent = msg;
+}
 async function conectar(abrirDepois){
-  const usarLocal = motivo => { modo = 'local'; aviso = motivo; sermoes = lerLocal(); ordenar(); carregado = true; atualizar(); if (abrirDepois && porId(abrirDepois)) abrir(abrirDepois); };
-  const timer = setTimeout(() => { if (!carregado) usarLocal('Não consegui falar com a sua conta agora, então mostrando os sermões salvos neste aparelho.'); }, 12000);
-  let db = null, uid = null;
+  let falhou = false;
+  const timer = setTimeout(() => { if (!carregado) { falhou = true; telaEntrar('Não consegui falar com a sua conta. Verifique a internet e abra o app de novo.'); } }, 15000);
+  let db = null, user = null, uid = null;
   try {
     db = await window.claude?.use?.('db');
-    const user = db ? await window.claude.use('user') : null;
+    user = db ? await window.claude.use('user') : null;
     uid = user ? await user.id() : null;
   } catch (e) {}
-  if (carregado) return;
-  if (!db || !uid) { clearTimeout(timer); usarLocal('Entre na sua conta para guardar os sermões nela. Por enquanto, eles ficam neste aparelho.'); return; }
-  modo = 'nuvem';
+  if (falhou) return;
+  if (!db || !uid) { clearTimeout(timer); telaEntrar('Para usar o app, entre com a sua conta do Claude. Cada pessoa vê e guarda só os próprios sermões.'); return; }
+  logado = true;
+  $('vEntrar').classList.add('hide');
+  try {
+    const me = await user.me();
+    const nome = (me && me.name) || ((await user.profiles([uid]))[uid] || {}).name || '';
+    $('quem').textContent = nome ? 'Olá, ' + nome : '';
+  } catch (e) {}
   col = db.collection('data/users/' + uid);
   col.onSnapshot(snap => {
-    if (modo !== 'nuvem') return;
     if (!snap.docs.length && snap.metadata && snap.metadata.fromCache) return;
     clearTimeout(timer);
+    if (falhou) { falhou = false; $('vEntrar').classList.add('hide'); tela('vLista'); }
     const primeira = !carregado;
     sermoes = snap.docs.map(d => ({ ...d.data(), id: d.id })); ordenar();
-    carregado = true; aviso = '';
+    carregado = true;
     atualizar();
     if (primeira && abrirDepois && porId(abrirDepois)) abrir(abrirDepois);
   }, err => {
     clearTimeout(timer);
-    if (modo === 'nuvem') usarLocal('Não consegui abrir os sermões da sua conta, então eles ficam neste aparelho por enquanto.');
+    telaEntrar('Não consegui abrir os sermões da sua conta. Tente abrir o app de novo.');
   });
 }
 if (hot?.ready) hot.ready(iniciar); else iniciar(hot?.data ?? {});

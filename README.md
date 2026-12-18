@@ -4,7 +4,7 @@ App web para pastores e pregadores, no mesmo estilo do app **Cifras do Louvor**.
 
 ## O que tem
 
-- **Sermões privados**: cada pessoa vê só os próprios sermões, salvos na própria conta (no Claude, em `data/users/<id>`). Sem conta, ficam salvos no aparelho. Botões de backup para copiar e restaurar.
+- **Login obrigatório**: é preciso entrar com a conta do Claude. Cada pessoa vê só os próprios sermões, salvos na própria conta (em `data/users/<id>`), e o nome de quem entrou aparece no topo. Nada é salvo no aparelho. Botões de backup para copiar e restaurar.
 - **Editor de esboço** com marcações simples:
   - `[Introdução]` → seção (o modo púlpito pula de uma para outra)
   - `1. Ponto` e `a) subponto` → destaque
@@ -12,7 +12,7 @@ App web para pastores e pregadores, no mesmo estilo do app **Cifras do Louvor**.
   - `! ilustração` → caixa de ilustração
   - `-> aplicação` → chamada prática
   - `- item` → lista
-- **Modo púlpito**: tela cheia, fundo preto, letra grande, cronômetro com meta (fica amarelo nos 5 minutos finais e vermelho ao passar), navegação por seções, rolagem automática, "Só tópicos".
+- **Modo púlpito**: tela cheia, fundo preto, letra grande, cronômetro com meta (muda de cor nos 5 minutos finais e fica vermelho ao passar), navegação por seções, rolagem automática, "Só tópicos".
 - **Bíblia**: Almeida ARC 1911 (ortografia atualizada) e King James (inglês), lado a lado, busca por referência ou palavra, e "Inserir no sermão". NVI e NVT abrem no bible.com.
 - **Dicionários**: glossário teológico em português (71 termos), léxico de Strong (hebraico e grego, 14.197 verbetes) e Dicionário Bíblico de Easton (3.961 verbetes, em inglês).
 
@@ -31,7 +31,7 @@ App web para pastores e pregadores, no mesmo estilo do app **Cifras do Louvor**.
 | `tools/build.py` | gera `dados/` a partir das fontes |
 | `tools/glossario.py` | texto do glossário |
 
-Para rodar localmente: `python3 -m http.server` nesta pasta e abrir `http://localhost:8000`. Fora do Claude, o app salva os sermões no navegador.
+Para rodar localmente: `python3 -m http.server` nesta pasta e abrir `http://localhost:8000`. Fora do Claude não há conta, então o app mostra só o aviso para entrar.
 
 ## Fontes e licenças
 

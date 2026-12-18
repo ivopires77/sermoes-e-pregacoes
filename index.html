@@ -6,11 +6,11 @@
 <title>Sermões e Pregações</title>
 <meta name="claude:search" content="App para pastores e pregadores organizarem seus sermões: esboços privados de cada usuário com texto bíblico, série e situação, modo púlpito em tela cheia com cronômetro e navegação por seções, Bíblia Almeida 1911 e King James para leitura e busca, e dicionários bíblicos (glossário teológico, léxico Strong de hebraico e grego, Easton).">
 <style>
-  :root { --bg:#fff; --fg:#1b1b1f; --muted:#6b6b76; --accent:#b45309; --on-accent:#fff; --verso:#c2410c; --card:#f6f5f2; --line:#e2e0da; --danger:#b91c1c; --ok:#15803d; }
+  :root { --bg:#fff; --fg:#1b1b1f; --muted:#6b6b76; --accent:#1d4ed8; --on-accent:#fff; --verso:#1e3a8a; --card:#f3f5f9; --line:#dde3ec; --danger:#b91c1c; --ok:#15803d; }
   @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) { --bg:#121214; --fg:#ececf0; --muted:#9a9aa6; --accent:#fbbf24; --on-accent:#1b1b1f; --verso:#fb923c; --card:#1c1c20; --line:#2e2e35; --danger:#f87171; --ok:#4ade80; }
+    :root:not([data-theme="light"]) { --bg:#121214; --fg:#ececf0; --muted:#9a9aa6; --accent:#60a5fa; --on-accent:#1b1b1f; --verso:#93c5fd; --card:#1c1c20; --line:#2e2e35; --danger:#f87171; --ok:#4ade80; }
   }
-  :root[data-theme="dark"] { --bg:#121214; --fg:#ececf0; --muted:#9a9aa6; --accent:#fbbf24; --on-accent:#1b1b1f; --verso:#fb923c; --card:#1c1c20; --line:#2e2e35; --danger:#f87171; --ok:#4ade80; }
+  :root[data-theme="dark"] { --bg:#121214; --fg:#ececf0; --muted:#9a9aa6; --accent:#60a5fa; --on-accent:#1b1b1f; --verso:#93c5fd; --card:#1c1c20; --line:#2e2e35; --danger:#f87171; --ok:#4ade80; }
   * { box-sizing:border-box; min-width:0; }
   html, body { overflow-x:hidden; }
   body { margin:0; background:var(--bg); color:var(--fg); font-family:system-ui,sans-serif; }
@@ -79,24 +79,24 @@
   #pulpito .l1 { display:flex; align-items:center; gap:8px; }
   #pulpito .ttl { flex:1; }
   #pulpito .ttl b { display:block; font-size:1rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  #pulpito .ttl span { font-size:.8rem; color:#fbbf24; font-weight:700; }
+  #pulpito .ttl span { font-size:.8rem; color:#60a5fa; font-weight:700; }
   #pulpito .l2 { display:flex; gap:6px; align-items:center; overflow-x:auto; scrollbar-width:none; padding:8px 0 2px; }
   #pulpito .l2::-webkit-scrollbar { display:none; }
   #pulpito button { background:#1b1b1b; color:#f5f5f5; border:1px solid #333; border-radius:10px; padding:9px 12px; font-size:.95rem; flex:0 0 auto; -webkit-tap-highlight-color:transparent; }
-  #pulpito button.on { background:#fbbf24; color:#111; border-color:#fbbf24; }
+  #pulpito button.on { background:#60a5fa; color:#111; border-color:#60a5fa; }
   #relogio { font-variant-numeric:tabular-nums; font-weight:800; min-width:5.6em; }
-  #relogio.amarelo { color:#fbbf24; border-color:#fbbf24; }
+  #relogio.aviso { color:#93c5fd; border-color:#60a5fa; }
   #relogio.vermelho { color:#f87171; border-color:#f87171; }
   #pProg { height:3px; background:#222; }
-  #pProg i { display:block; height:100%; width:0; background:#fbbf24; transition:width .5s; }
+  #pProg i { display:block; height:100%; width:0; background:#60a5fa; transition:width .5s; }
   #pulpito.limpo #pProg { display:none; }
   #pScrollBox { flex:1; overflow-y:auto; -webkit-overflow-scrolling:touch; padding:18px 18px 45vh; }
   #pulpito .serm { font-size:var(--pfs,30px); line-height:1.4; margin:0; max-width:1100px; margin-inline:auto; }
   #pulpito .serm .sec { color:#9ca3af; border-color:#333; }
-  #pulpito .serm .vs { color:#fbbf24; border-color:#fbbf24; }
+  #pulpito .serm .vs { color:#60a5fa; border-color:#60a5fa; }
   #pulpito .serm .il { background:#151515; border-color:#333; }
-  #pulpito .serm .il::before, #pulpito .serm .ap::before, #pulpito .serm .li::before { color:#fbbf24; }
-  #pulpito .serm .sec.atual { color:#fbbf24; }
+  #pulpito .serm .il::before, #pulpito .serm .ap::before, #pulpito .serm .li::before { color:#60a5fa; }
+  #pulpito .serm .sec.atual { color:#60a5fa; }
   #pulpito .bot { display:flex; gap:8px; align-items:center; justify-content:space-between; padding:8px 12px calc(8px + env(safe-area-inset-bottom)); background:linear-gradient(transparent, rgba(0,0,0,.92) 35%); position:absolute; left:0; right:0; bottom:0; }
   #pulpito .bot button { padding:13px 16px; font-size:1.02rem; font-weight:700; border-radius:999px; }
   #pulpito .bot .mid { display:flex; gap:8px; }
@@ -153,10 +153,16 @@
 </head>
 <body>
 
+<!-- ENTRAR -->
+<div class="wrap hide" id="vEntrar">
+  <h1>Sermões e Pregações</h1>
+  <div class="aviso" style="margin-top:16px"><b>É preciso entrar com usuário.</b><br><span id="entrarMsg"></span></div>
+</div>
+
 <!-- LISTA -->
 <div class="wrap" id="vLista">
   <div class="row">
-    <div><h1>Sermões e Pregações</h1><div class="muted" id="status">Carregando...</div></div>
+    <div><h1>Sermões e Pregações</h1><div id="quem" style="font-weight:600"></div><div class="muted" id="status">Carregando...</div></div>
     <button class="pri" id="btnNovo">+ Sermão</button>
   </div>
   <div class="nav"><button id="navBiblia">Bíblia</button><button id="navDic">Dicionários</button></div>
@@ -174,7 +180,7 @@
   </div>
   <div class="msg muted" id="bkMsg"></div>
   <div class="creditos">Bíblia: Almeida ARC 1911 com ortografia atualizada (domínio público) e King James Version (domínio público). NVI e NVT abrem no site bible.com, pois têm direitos autorais. Dicionários: Strong (1890, edição digital Open Scriptures, CC BY-SA) e Easton (1897, domínio público), em inglês; glossário teológico em português próprio deste app.</div>
-  <div class="versao">versão 2 · Bíblia e dicionários</div>
+  <div class="versao">versão 3 · login obrigatório · azul</div>
 </div>
 
 <!-- VER -->
