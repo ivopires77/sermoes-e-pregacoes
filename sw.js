@@ -1,9 +1,9 @@
 // Service worker: deixa o app funcionando sem internet (ex.: igreja sem sinal).
 // Arquivos do app: mostra o que está guardado e atualiza em segundo plano.
 // Bíblia e dicionários (dados/): guarda cada livro na primeira vez que é aberto.
-const CACHE = 'sermoes-v5';
+const CACHE = 'sermoes-v6';
 const DADOS = 'sermoes-dados-v1';
-const ASSETS = ['./', './index.html', './app.js', './config.js', './vendor/supabase-2.119.2.js', './icon.svg', './apple-touch-icon.png', './manifest.webmanifest',
+const ASSETS = ['./', './index.html', './app.js', './config.js', './faceid.js', './vendor/supabase-2.119.2.js', './icon.svg', './apple-touch-icon.png', './manifest.webmanifest',
   './dados/livros.json', './dados/glossario.json', './dados/exemplos.json'];
 
 self.addEventListener('install', e => {

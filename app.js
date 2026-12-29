@@ -1106,6 +1106,7 @@ function mostrarApp(nome){
   if (TELAS.every(v => $(v).classList.contains('hide'))) tela('vLista');
   $('quem').textContent = nome ? 'Olá, ' + nome : '';
   $('btnSair').classList.toggle('hide', EM_CLAUDE);
+  window.FaceID?.repintar();
 }
 function conectar(abrirDepois){ return EM_CLAUDE ? conectarClaude(abrirDepois) : conectarSupabase(abrirDepois); }
 
@@ -1260,7 +1261,13 @@ $('btnSair').onclick = async () => {
   try { localStorage.removeItem(chaveCache()); } catch (e) {}
   try { await sb.auth.signOut({ scope: 'local' }); } catch (e) {}
   $('btnSair').textContent = 'Sair';
+  window.FaceID?.desligar();
   telaEntrar('Você saiu. Entre de novo para ver seus sermões.', true);
 };
+if (!EM_CLAUDE) window.FaceID?.iniciar({
+  app: 'sermoes', titulo: 'Sermões e Pregações', frase: 'Prepare, organize e pregue a Palavra.', icone: 'icon.svg',
+  sair: async () => { try { localStorage.removeItem(chaveCache()); } catch (e) {} await sb.auth.signOut({ scope: 'local' }); },
+  logado: () => logado, ocupado: () => $('pulpito').classList.contains('on'),
+});
 if (hot?.ready) hot.ready(iniciar); else iniciar(hot?.data ?? {});
 }

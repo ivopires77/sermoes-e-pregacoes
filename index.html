@@ -286,6 +286,7 @@
     <div class="bar" style="justify-content:flex-end"><button class="pri" id="btnNovo">+ Sermão</button><button id="btnSair" class="hide">Sair</button></div>
   </div>
   <div class="nav"><button id="navBiblia">Bíblia</button><button id="navDic">Dicionários</button></div>
+  <face-id style="margin:12px 0"></face-id>
   <input type="search" id="busca" placeholder="Buscar por título, texto bíblico ou série" aria-label="Buscar sermões">
   <div class="filtros" id="filtros"></div>
   <div id="lista"></div>
@@ -299,7 +300,8 @@
     <div class="bar" style="margin-top:8px"><button class="pri" id="bkRestaurar">Restaurar</button><button id="bkFechar">Cancelar</button></div>
   </div>
   <div class="msg muted" id="bkMsg"></div>
-  <div class="versao">versão 10 · menu de baixo</div>
+  <face-id ajustes="depois" style="margin-top:14px"></face-id>
+  <div class="versao">versão 11 · entrar com Face ID</div>
   <nav class="abas" id="abas" aria-label="Filtrar sermões">
     <button data-f="todos"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h6v14H4zM14 5h6v14h-6z"/></svg>Todos<b></b></button>
     <button data-f="rascunho"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg>Rascunhos<b></b></button>
@@ -460,6 +462,7 @@
 </div>
 
 <script src="config.js"></script>
+<script src="faceid.js"></script>
 <script src="app.js"></script>
 <script>
 if ('serviceWorker' in navigator && !(window.claude && window.claude.use) && /^https:|^http:\/\/localhost/.test(location.href)) {
